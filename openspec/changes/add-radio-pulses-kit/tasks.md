@@ -8,7 +8,7 @@ Writer: the executor the integrator names at build time. The Claude session revi
 - [x] 1.2 Measure one Catalog 2 file and a throwaway prototype (packing, one train, a train search); figures in Context, nothing committed
 - [x] 1.3 Write `proposal.md`, `design.md` (D-1 to D-14, Open Questions 1 to 4), the `radio-pulses-kit` spec and the `contest-scoring` delta
 - [x] 1.4 `openspec validate add-radio-pulses-kit --strict` green
-- [x] 1.5 One review round each by Astra and Grok; matrix in `design.md` → Cross-review; validation green again
+- [x] 1.5 One review round each: Astra high "reject" (15 findings, 14 accepted, 1 in part) on the first draft; Grok "approve with fixes" (9 findings, 7 accepted, 1 in part, 1 rejected) on the revised draft; matrix in `design.md` → Cross-review; validation green again
 - [ ] 1.6 Pull request `feat/add-radio-pulses-kit--proposal` → `feat/add-radio-pulses-kit`
 
 ## 2. Gate: Fred

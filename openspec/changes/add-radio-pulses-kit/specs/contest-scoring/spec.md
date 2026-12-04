@@ -5,6 +5,6 @@ The validator, the matcher, the bins, the score and the bootstrap SHALL take the
 
 #### Scenario: Two kits score the same counts by their own cost rules
 - **GIVEN** a two-unit fixture with one recovery and four candidates in all, scored once under a `track` kit and once under a `train` kit, both with λ = 0.5
-- **WHEN** `score.py` scores each and runs the bootstrap against a fixture champion
-- **THEN** the `track` score is 1 − 0.5 × 4 ÷ 2 = 0 and the `train` score is 1 − 0.5 × 4 = −1, and each bootstrap difference uses the same rule as its score
-- **AND** a kit naming the format `grid` is refused with reason `kit_invalid` and no container is created
+- **WHEN** `score.py` scores each and runs the bootstrap against a fixture champion with no recoveries and no candidates
+- **THEN** the `track` score is 1 − 0.5 × 4 ÷ 2 = 0 and the `train` score is 1 − 0.5 × 4 = −1, and the full-sample bootstrap difference is 0 under `track` and −1 under `train`
+- **AND** a kit naming the format `grid`, and one naming the cost rule `per_frame`, are each refused with reason `kit_invalid` and no container is created

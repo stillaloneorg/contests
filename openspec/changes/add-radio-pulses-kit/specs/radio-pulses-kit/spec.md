@@ -16,7 +16,7 @@ Every unit, practice or hidden, planted or not, SHALL be made by one operation f
 - **GIVEN** a synthetic HDF5 file in the Catalog 2 layout whose attributes carry a burst name, a DM, an arrival time, a contact name and a fitted model
 - **WHEN** it is packed once plain and once with a train planted
 - **THEN** each unit folder holds only `data.npy` with dtype float32 and shape (1024, 162), none of those strings occurs in its bytes, and in both units every good channel has median 0 and scaled median absolute deviation 1 within float32 rounding
-- **AND** both files have the same size and header, packing the same file with the same seed twice gives identical bytes, and a file of shape 16384 × 161 is refused
+- **AND** both files have the same size and header, packing the same file with the same seed twice gives identical bytes, and files of shape 16384 × 161, of sample time 1.0 ms, with a shifted channel grid, or with 255 good coarse channels are each refused with their own reason code
 
 ### Requirement: Published plant distribution
 The plant draw SHALL use a seeded generator and give, per planted unit, one train of 4 to 8 identical Gaussian pulses with width (FWHM) 1 to 4 ms, period from max(4 ms, 2 × width) to min(25 ms, 100 ms ÷ (pulses − 1)), residual dispersion measure 0 to 1.5 pc cm⁻³ and per-pulse signal-to-noise 5 to 20 on a logarithmic scale, placed so every pulse centre at every channel lies at least 5 ms inside the 159.25248 ms window. The amplitude SHALL be the published nominal one: signal-to-noise ÷ √(good channels × σ_t × √π ÷ 0.98304 ms), with σ_t = FWHM ÷ 2.3548. The same seed SHALL give the same truth.
@@ -31,8 +31,8 @@ For a kit whose candidate format is `train`, a valid result SHALL be row 31's ob
 
 #### Scenario: Train candidates are validated and matched by the published rule
 - **GIVEN** a key with one planted unit whose train has 5 pulses at a 10 ms period and one plant-free unit
-- **WHEN** results are scored that give one candidate with 4 times hitting 4 pulses, one of them exactly 1.5 ms off; one with only 3 hits; one whose fourth time is 1.6 ms off; one with 8 times at a 5 ms period; two candidates that each match the train; and an empty list on the plant-free unit
-- **THEN** the first and the pair each recover the plant once, the others do not, every candidate counts in the candidate total, and the plant-free unit adds nothing to either
+- **WHEN** results are scored that give one candidate with 4 times hitting 4 pulses, one of them exactly 1.5 ms off; one with only 3 hits; one whose fourth time is 1.6 ms off; one with 8 times at a 5 ms period; one with 5 times of which 4 hit and 1 misses; one with 6 times of which 4 hit and 2 miss; two candidates that each match the train; and an empty list on the plant-free unit
+- **THEN** the first, the one-miss candidate and the pair each recover the plant once, the others do not, every candidate counts in the candidate total, and the plant-free unit adds nothing to either
 - **AND** a candidate with 3 or 9 times, decreasing times, a time of 159.25248, a `NaN` or an extra field makes the result `invalid` with a reason code and no score
 
 ### Requirement: Practice set
@@ -41,14 +41,14 @@ The practice set SHALL be 200 public Catalog 2 bursts chosen by the published ru
 #### Scenario: The practice loader rebuilds identical units and plants them reproducibly
 - **GIVEN** a local fixture server holding four synthetic source files listed in a fixture practice list, one with a wrong digest
 - **WHEN** the loader runs twice into fresh folders with the same seed, and once without a seed
-- **THEN** it refuses the file with the wrong digest and names it, the two seeded runs give identical bytes and truth, and the unseeded run gives no truth file
-- **AND** a planted unit equals what the packing path gives for the same original and plant seed
+- **THEN** it refuses the file with the wrong digest and names it, the two seeded runs give identical bytes and truth with exactly half the units planted, and the unseeded run gives no truth file
+- **AND** a planted unit equals what the packing path gives for the same original and plant seed, and the selection rule applied to a fixture list of 1,000 events returns indices ⌊(i + 0.5) × 1000 ÷ 200⌋ with no repeat when one of them is refused
 
 ### Requirement: Measured round size
 The round size SHALL be measured on the practice set with row 31's bootstrap: per-unit recoveries and candidates of the reviewed incumbent on each practice unit, plant-free and with one seeded train; for each of 50, 100, 150 and 200 units, 100 seeded trial sets, half planted, in which the challenger keeps each recovery with probability 0.95 and the champion with probability 0.76, independently. `round_units` SHALL be the smallest size at which the conclusion is `replaces` in at least 80 of 100 trial sets, or 200 with the power reached; `kit.json` SHALL record the size, the power and the machine hours.
 
 #### Scenario: The round size is the smallest grid size that reaches the power
-- **GIVEN** synthetic per-unit results for which the measurement at the kit's seed gives exactly 80 `replaces` of 100 at 150 units and fewer at 100
+- **GIVEN** synthetic per-unit results for which the measurement, with keep probabilities 0.95 and 0.76 at the kit's seed, gives fewer than 80 `replaces` of 100 at 100 units, exactly 80 at 150 and 90 at 200
 - **WHEN** the round-size measurement runs twice
 - **THEN** both runs report 150 with power 0.80
 - **AND** with results that never reach 80 of 100, it reports 200 and the power reached
@@ -57,9 +57,9 @@ The round size SHALL be measured on the practice set with row 31's bootstrap: pe
 The hidden draw SHALL run only after row 31's freeze, on the scoring machine, taking hosts without replacement in a seeded order from the eligible Catalog 2 bursts less the practice bursts, replacing a refused host by the next, and stopping with reason `pool_exhausted`, writing nothing, when too few remain. It SHALL leave at least as many units plant-free as planted, with the planted share a private argument recorded only in the key, plant at most one train per planted unit, and make every unit by the single packing path. Seed, key, host map and originals SHALL be written only to the private store, and only the packed units to the runner's folder.
 
 #### Scenario: The radio draw keeps practice bursts out and private material on the drive
-- **GIVEN** a freeze record, a fixture pool of ten dummy source files plus three practice bursts, and a planted share of 0.4
+- **GIVEN** a freeze record, a fixture pool of eleven dummy source files of which one is refused by the packer, plus three practice bursts, and a planted share of 0.4
 - **WHEN** the draw makes 10 units, and again 11 units
-- **THEN** the first draw's hosts are exactly the ten non-practice files, at most 4 units carry a train and none carries two, the key, seed and host map exist only in the private store, and the runner's folder holds only `uNN/data.npy` files with one modification time and size
+- **THEN** the first draw's hosts are exactly the ten accepted non-practice files, exactly 4 units carry one train each, the key, seed, host map and originals exist only in the private store, and the runner's folder holds only `uNN/data.npy` files with one modification time and size
 - **AND** the second draw stops with `pool_exhausted` and writes nothing
 
 ### Requirement: Reviewed incumbent
@@ -69,4 +69,4 @@ The kit's incumbent SHALL be a single-file, single-threaded, deterministic progr
 - **GIVEN** two synthetic units of Gaussian noise, one with a planted train of per-pulse signal-to-noise 15 and one plant-free
 - **WHEN** the incumbent runs on each twice
 - **THEN** it reports one candidate on the planted unit that recovers the train by the match rule, and an empty list on the plant-free unit
-- **AND** both runs give identical bytes
+- **AND** both runs give identical bytes, and the launcher refuses the incumbent when its review record's digest differs from its bytes
