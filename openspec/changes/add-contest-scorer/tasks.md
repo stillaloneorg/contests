@@ -34,18 +34,18 @@ Writer: the executor the integrator names at build time. The Claude session revi
 
 - **Files:** `sealed/Containerfile`, `sealed/requirements.lock`, `sealed/entry.py`, `sealed/run.py`, `tests/test_sealed_run.py`, `tests/probes/`.
 
-- [ ] 4.1 Build host: a Podman machine VM on the operator's Mac (Linux, rootless Podman, cgroup v2), where the executor runs the sandbox tests and the calibration of 4.4; phase 4 goes green there, and Fred's runbook step 5 confirms the probes on the scoring machine, which no agent touches. The VM is arm64 and faster than the scoring machine, so its timings and memory figures fix no limit (D-14). If the VM does not exist, stop and ask the integrator (owner step); install nothing without Fred's word
+- [x] 4.1 Build host: a Podman machine VM on the operator's Mac (Linux, rootless Podman, cgroup v2), where the executor runs the sandbox tests and the calibration of 4.4; phase 4 goes green there, and Fred's runbook step 5 confirms the probes on the scoring machine, which no agent touches. The VM is arm64 and faster than the scoring machine, so its timings and memory figures fix no limit (D-14). If the VM does not exist, stop and ask the integrator (owner step); install nothing without Fred's word
 - [x] 4.2 Write the tests below first and record the red run
 - [x] 4.2.1 A refused entry and an entry changed after review never start
 - [x] 4.2.2 The launcher refuses to start when a limit is unavailable or private storage is mounted
-- [ ] 4.2.3 An approved test entry cannot reach the network
-- [ ] 4.2.4 The input mount and paths outside disposable scratch reject writes
-- [ ] 4.2.5 The entry cannot read the dummy key or the original unit
-- [ ] 4.2.6 The process ceiling stops excess children and teardown leaves none running
-- [ ] 4.2.7 CPU stays within quota and an over-time entry is terminated
-- [ ] 4.2.8 The memory ceiling terminates an over-limit entry without a score
+- [x] 4.2.3 An approved test entry cannot reach the network
+- [x] 4.2.4 The input mount and paths outside disposable scratch reject writes
+- [x] 4.2.5 The entry cannot read the dummy key or the original unit
+- [x] 4.2.6 The process ceiling stops excess children and teardown leaves none running
+- [x] 4.2.7 CPU stays within quota and an over-time entry is terminated
+- [x] 4.2.8 The memory ceiling terminates an over-limit entry without a score
 - [x] 4.2.9 Flooding the result or either log stream hits the byte cap before parsing
-- [ ] 4.3 Implement D-3 and D-5; record the green run, the Podman and kernel versions, and whether `--log-driver=passthrough` and `memory.peak` work
+- [x] 4.3 Implement D-3 and D-5; record the green run, the Podman and kernel versions, and whether `--log-driver=passthrough` and `memory.peak` work
 - [ ] 4.4 Rehearse the calibration (Answer 3) on the VM, after the incumbent's review on the operator's Mac (task 7.1, moved before this step): run the incumbent on the five practice days in the sandbox and record per-day wall, CPU, peak memory, peak tasks, result and log bytes. This checks the procedure only; the limits stay provisional until task 8.2
 
 ## 5. Validation, scoring and the champion rule
@@ -66,7 +66,7 @@ Writer: the executor the integrator names at build time. The Claude session revi
 
 - [x] 6.1 Write the tests below first and record the red run
 - [x] 6.1.1 Hidden-set preparation requires frozen entry and kit digests (with dummy originals; no download in tests)
-- [ ] 6.1.2 Replaying the frozen fixture reproduces its score and safe result fields
+- [x] 6.1.2 Replaying the frozen fixture reproduces its score and safe result fields
 - [x] 6.2 Implement D-4 and D-9; record the green run
 
 ## 7. Runbook, knowledge layer and checks
