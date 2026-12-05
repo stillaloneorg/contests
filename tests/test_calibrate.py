@@ -155,7 +155,7 @@ class CalibrationCommandTests(unittest.TestCase):
         self.assertEqual(record["freeze"]["memory"], GIB)
         self.assertEqual(record["host"]["MemAvailable"], 5 * GIB)
         self.assertEqual(record["numpy_runtime"], "runtime")
-        self.assertEqual(record["provisional"], PROVISIONAL)
+        self.assertEqual(record["provisional"], h.read_json(calibrate.KIT / "kit.json")["limits"])
         self.assertEqual([d["measured"] for d in record["days"]], [day(n)["measured"] for n in DAYS])
 
 
