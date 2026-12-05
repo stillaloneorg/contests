@@ -16,6 +16,8 @@ python -m venv .venv
 .venv/bin/python -m unittest discover -s tests -t .
 ```
 
+Commit before running the tests: preparation and the launcher refuse a clone whose tracked files differ from `HEAD`.
+
 ## Deploy
 
 This repository has no deployment. Only `stillaloneorg/site` deploys.

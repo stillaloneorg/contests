@@ -119,6 +119,11 @@ class ScoringTests(unittest.TestCase):
         aside_only = score.score_set(key, {"u01": [known]}, h.KIT)
         self.assertEqual((aside_only["recovered"], aside_only["candidates"], aside_only["score"]),
                          (0, 0, 0.0))
+        # A plant on a known object's path: the candidate is set aside before matching.
+        on_both = {"u01": dict(key["u01"], overlay=[{"object": "dummy", "track": plant["track"]}])}
+        shadowed = score.score_set(on_both, {"u01": [found]}, h.KIT)
+        self.assertEqual((shadowed["recovered"], shadowed["candidates"], shadowed["set_aside"]),
+                         (0, 0, 1))
 
     def test_an_inconclusive_bootstrap_retains_the_champion(self):
         """An inconclusive bootstrap retains the champion"""

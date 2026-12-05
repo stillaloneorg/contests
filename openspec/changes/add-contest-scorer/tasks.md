@@ -28,7 +28,7 @@ Writer: the executor the integrator names at build time. The Claude session revi
 - [x] 3.2 Write the test first and record the red run
 - [x] 3.2.1 The kit fingerprint changes when a release file changes
 - [x] 3.3 Adapt the released files into `kits/solar-m061/`; `excluded_days` from both pilots' day lists (dates only); write `practice.jsonl`, `kit.json` (provisional limits, D-5, checked against task 2.4's figures by the rules of D-14), `RULES.md`, `MANIFEST`; adapt the incumbent (Answer 7) to the exact output fields (Answer 5) and remove its debug file; record the green run and `kit.sha256`
-- [x] 3.4 `practice.py` rebuilds the five practice days; record the time, bytes and that two rebuilds give identical digests (2026-12-04: 250 frames, 38.7 MB, fetched in 463 s; 255 packed files identical on two rebuilds)
+- [x] 3.4 `practice.py` rebuilds the five practice days; record the time, bytes and that two rebuilds give identical digests (2026-12-04: 250 frames, 38.7 MB, fetched in 463 s; 255 packed files identical on two rebuilds); the 255 packed digests are recorded in `kits/solar-m061/practice.sha256` and `practice.py` refuses a rebuild that differs (2026-12-05), so another machine can check them
 
 ## 4. Trusted image and the sealed run
 
@@ -84,3 +84,10 @@ Writer: the executor the integrator names at build time. The Claude session revi
 - [ ] 8.3 Freeze the reviewed incumbent and kit at the merged commit; prepare 20 whole days, at least half plant-free, with the planted share and plants per unit chosen privately at the draw (Answer 8); unmount; run; score; clean up; replay from the drive in a clean container; time the whole run
 - [ ] 8.4 A second operator Fred authorises replays the record offline from the named commit and a copy of the drive (runbook step 9); record agreement
 - [ ] 8.5 Keep the full records on the drive; put in the runbook, by pull request, only versions, `kit.sha256`, `set.sha256`, enforced limits, measured maxima, probe outcomes, each step's pass or fail and both replay agreements; mark any missing evidence owed. This run gates publication in row 32
+
+## 9. Review fixes (PR 3 review `rev-add-contest-scorer`, 2026-12-05)
+
+- [x] 9.1 Two-step replay (385b, Answer 9): `replay.py stage` as `operator`, `run` as `runner` with the drive unplugged and its check on, `score` as `operator` without containers; the all-zero UUID is refused; `operator` has no container user ids; design D-9 and D-10, the spec scenario and runbook step 8 updated; the replay test proves the entry step refuses while the drive is mounted
+- [x] 9.2 Gate checks that no test could fail now each have a subtest: tampered, extra and linked unit files, scorer commit, trusted image, leftover container, drive appearing before the second unit, effective limits, `cpus` above 1, `wall_seconds` above 300, rootless
+- [x] 9.3 The scorer commit is refused from a clone with modified tracked files; an `approved` review must carry reason `none`; the runner's `freeze.json` and `set.json` are written after the constant-time pass; draw's kit check and set-aside-before-match are tested
+- [x] 9.4 Runbook: the hand-off folder `/srv/sa`, a venv for `runner`, the drive's UUID recorded once in `/srv/sa/drive-uuid` and proved against the mounted drive, every owner step as an exact command

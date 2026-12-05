@@ -6,7 +6,7 @@ This kit scores programs that find faint moving dots in SOHO LASCO C3 coronagrap
 
 A unit is one folder of 512 × 512 grey JPEG frames named `frame_000.jpg`, `frame_001.jpg` and so on, in time order, with `times.json` giving each frame's time in hours from the first frame. The label area (rows 480 to 511, columns 0 to 189) is blanked. Every frame is re-encoded at JPEG quality 95. A scoring unit is one whole day of at least 50 frames that is not a practice day and not one of the `excluded_days` in `kit.json`.
 
-Practice units are the five 50-frame blocks listed in `practice.jsonl`. They carry no dots. `practice.py` fetches their frames, checks each SHA-256 and packs them. `inject.py` adds dots drawn from the published distribution to a copy of a practice unit.
+Practice units are the five 50-frame blocks listed in `practice.jsonl`. They carry no dots. `practice.py` fetches their frames, checks each SHA-256, packs them and checks every packed file against `practice.sha256`, so a rebuild gives the same bytes on any machine or refuses. `inject.py` adds dots drawn from the published distribution to a copy of a practice unit.
 
 ## Hidden set
 

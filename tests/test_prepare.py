@@ -1,6 +1,7 @@
 from pathlib import Path
 import shutil
 import unittest
+from unittest import mock
 
 from PIL import Image
 
@@ -56,12 +57,47 @@ class PrepareTests(unittest.TestCase):
                               "--entry", entry, "--review", review,
                               "--trusted-image", h.IMAGE, "--private", private)
             self.assertEqual(frozen.returncode, 0, frozen.stderr)
+            # Freeze refuses an "approved" review that carries a refusal code.
+            coded = root / "coded-review.json"
+            h.write_json(coded, dict(h.approved_review(entry), reason_code="network"))
+            refused_freeze = h.python("scorer/prepare.py", "freeze", "--kit", kit, "--entry", entry,
+                                      "--review", coded, "--trusted-image", h.IMAGE,
+                                      "--private", root / "coded-private")
+            self.assertEqual(refused_freeze.stderr, "refused: not_approved\n")
+            # A clone with a modified tracked file cannot claim its HEAD commit.
+            clone = root / "clone"
+            cloned = h.command("git", "clone", "-q", "--no-hardlinks", h.ROOT, clone)
+            self.assertEqual(cloned.returncode, 0, cloned.stderr)
+            with (clone / "README.md").open("a") as readme:
+                readme.write("modified\n")
+            dirty = h.command(h.PYTHON, clone / "scorer/prepare.py", "freeze", "--kit", kit,
+                              "--entry", entry, "--review", review, "--trusted-image", h.IMAGE,
+                              "--private", root / "dirty-private")
+            self.assertEqual(dirty.stderr, "refused: scorer_modified\n")
+            self.assertFalse((root / "dirty-private").exists())
             freeze = h.read_json(private / "freeze.json")
             frozen_entry = private / "entries" / (freeze["entries"][0]["entry_sha256"] + ".py")
             original_bytes = frozen_entry.read_bytes()
             frozen_entry.write_bytes(original_bytes + b"\n")
             refused("entry_changed")
             frozen_entry.write_bytes(original_bytes)
+            # A kit changed after the freeze, with a consistent new MANIFEST.
+            rules = kit / "RULES.md"
+            rules_bytes = rules.read_bytes()
+            rules.write_bytes(rules_bytes + b"\nChanged after the freeze.\n")
+            h.python("scorer/prepare.py", "manifest", kit)
+            refused("kit_changed")
+            rules.write_bytes(rules_bytes)
+            h.python("scorer/prepare.py", "manifest", kit)
+            # Interrupted while setting constant times: no runner set to accept.
+            cut_private, cut_runner = root / "cut-private", root / "cut-runner"
+            shutil.copytree(private, cut_private)
+            with mock.patch.object(prepare.os, "utime", side_effect=OSError("interrupted")):
+                with self.assertRaises(OSError):
+                    prepare.draw(kit, cut_private, cut_runner, 4, 2, (1, 2), originals)
+            self.assertTrue((cut_runner / "units").is_dir())
+            self.assertFalse((cut_runner / "set.json").exists())
+            self.assertFalse((cut_runner / "freeze.json").exists())
             prepare.draw(kit, private, runner, 4, 2, (1, 2), originals)
             key = h.read_json(private / "key.json")
             self.assertEqual(len(key), 4)

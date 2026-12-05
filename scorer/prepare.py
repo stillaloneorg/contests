@@ -90,6 +90,11 @@ def _current_commit():
         raise PrepareError('scorer_commit_unavailable') from None
     if not re.fullmatch('[0-9a-f]{40}', head):
         raise PrepareError('scorer_commit_unavailable')
+    # A modified tracked file would record a clean commit's SHA for other code.
+    status = subprocess.run(['git', '-C', str(root), 'status', '--porcelain', '--untracked-files=no'],
+                            capture_output=True, text=True)
+    if status.returncode or status.stdout.strip():
+        raise PrepareError('scorer_modified')
     return head
 
 
@@ -103,7 +108,8 @@ def freeze(kitdir, entries, reviews, trusted_image, private):
     for path in reviews:
         data = Path(path).read_bytes()
         review = json.loads(data)
-        if (review.get('verdict') != 'approved' or not review.get('model')
+        if (review.get('verdict') != 'approved' or review.get('reason_code') != 'none'
+                or not review.get('model')
                 or not review.get('model_version') or review.get('entry_sha256') not in entry_bytes):
             raise PrepareError('not_approved')
         digest = _sha(data)
@@ -296,12 +302,13 @@ def draw(kitdir, private, runner, units, planted, plant_range, originals=None):
         path = private / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-    (runner / 'freeze.json').write_bytes(frozen_bytes)
-    (runner / 'set.json').write_bytes(set_bytes)
     paths = [path for root in (private / 'units', runner / 'units')
              for path in [root, *root.rglob('*')]]
     for i in rng.permutation(len(paths)):
         os.utime(paths[i], ns=(0, 0))
+    # Last: an interrupted draw leaves no set that run.py accepts with real file times.
+    (runner / 'freeze.json').write_bytes(frozen_bytes)
+    (runner / 'set.json').write_bytes(set_bytes)
     return _sha(set_bytes)
 
 

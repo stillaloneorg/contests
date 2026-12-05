@@ -65,21 +65,43 @@ class SealedRunTests(unittest.TestCase):
 
     def test_a_refused_entry_and_an_entry_changed_after_review_never_start(self):
         """A refused entry and an entry changed after review never start"""
-        for reason in ("not_approved", "changed_after_review", "not_frozen"):
-            with self.subTest(reason=reason), h.temporary_directory() as tmp:
-                case = h.gate_fixture(tmp)
-                if reason == "not_approved":
-                    review = h.read_json(case["review"])
-                    review.update(verdict="refused", reason_code="interface")
-                    h.write_json(case["review"], review)
-                elif reason == "changed_after_review":
-                    case["entry"].write_bytes(case["entry"].read_bytes() + b"\n")
-                else:
-                    freeze_path = case["runner"] / "freeze.json"
-                    freeze = h.read_json(freeze_path)
-                    freeze["entries"] = []
-                    h.write_json(freeze_path, freeze)
-                    h.set_manifest(case["runner"], case["key"], h.sha(freeze_path.read_bytes()))
+        def review(case, **fields):
+            value = h.read_json(case["review"])
+            value.update(fields)
+            h.write_json(case["review"], value)
+
+        def empty_freeze(case):
+            freeze_path = case["runner"] / "freeze.json"
+            freeze = h.read_json(freeze_path)
+            freeze["entries"] = []
+            h.write_json(freeze_path, freeze)
+            h.set_manifest(case["runner"], case["key"], h.sha(freeze_path.read_bytes()))
+
+        def frame(case):
+            return case["runner"] / "units/u01/frame_000.jpg"
+
+        def symlinked(case):
+            # Same bytes, so only the link check can refuse it.
+            moved = case["root"] / "outside.jpg"
+            frame(case).rename(moved)
+            frame(case).symlink_to(moved)
+
+        cases = [
+            ("not_approved", "refused", lambda c: review(c, verdict="refused", reason_code="interface")),
+            ("not_approved", "approved_with_code", lambda c: review(c, reason_code="network")),
+            ("changed_after_review", "entry", lambda c: c["entry"].write_bytes(c["entry"].read_bytes() + b"\n")),
+            ("not_frozen", "entry_not_frozen", empty_freeze),
+            ("not_frozen", "tampered_frame", lambda c: frame(c).write_bytes(frame(c).read_bytes() + b"\0")),
+            ("not_frozen", "extra_file", lambda c: (c["runner"] / "units/u01/extra.json").write_text("[]")),
+            ("not_frozen", "symlinked_file", symlinked),
+            ("not_frozen", "scorer_commit", None),
+            ("not_frozen", "trusted_image", lambda c: c.update(image="sha256:" + "3" * 64)),
+        ]
+        for reason, name, change in cases:
+            with self.subTest(case=name), h.temporary_directory() as tmp:
+                case = h.gate_fixture(tmp, commit="0" * 40 if name == "scorer_commit" else None)
+                if change:
+                    change(case)
                 env = h.fake_environment(tmp)
                 record = self.assert_record(case, h.launch(case, env))
                 self.assertEqual(record["status"], "refused")
@@ -90,19 +112,43 @@ class SealedRunTests(unittest.TestCase):
 
     def test_the_launcher_refuses_to_start_when_a_limit_is_unavailable_or_private_storage_is_mounted(self):
         """The launcher refuses to start when a limit is unavailable or private storage is mounted"""
-        for limits, overrides, reason in [
-            ({"memory": None}, {}, "limit_unavailable"),
-            ({"tasks": 0}, {}, "limit_unavailable"),
-            ({}, {"FAKE_FINDMNT_MOUNTED": "1"}, "private_mounted"),
+        not_rootless = json.dumps({"host": {"security": {"rootless": False}, "cgroupVersion": "v2",
+                                            "cgroupControllers": ["cpu", "memory", "pids"]}})
+        before_start = {"build", "create", "run", "start"}
+        for limits, overrides, reason, unit, forbidden in [
+            ({"memory": None}, {}, "limit_unavailable", None, before_start),
+            ({"tasks": 0}, {}, "limit_unavailable", None, before_start),
+            ({"cpus": 2}, {}, "limit_unavailable", None, before_start),
+            ({"wall_seconds": 301}, {}, "limit_unavailable", None, before_start),
+            ({}, {"FAKE_PODMAN_INFO": not_rootless}, "limit_unavailable", None, before_start),
+            ({}, {"FAKE_PODMAN_INSPECT_PIDS": "33"}, "limit_unavailable", "u01", {"run", "start"}),
+            ({}, {"FAKE_FINDMNT_MOUNTED": "1"}, "private_mounted", None, before_start),
+            ({}, {"uuid": "00000000-0000-0000-0000-000000000000"}, "private_mounted", None, before_start),
+            ({}, {"FAKE_PODMAN_PS": "leftover\n"}, "private_mounted", None, before_start),
+            # Checks: launch, u01, u02. The drive appears before u02's container.
+            ({}, {"FAKE_FINDMNT_MOUNTED_FROM": "3"}, "private_mounted", "u02", set()),
         ]:
             with self.subTest(limits=limits, overrides=overrides), h.temporary_directory() as tmp:
                 case = h.gate_fixture(tmp, limits=limits)
+                overrides = dict(overrides)
+                if "uuid" in overrides:
+                    case["uuid"] = overrides.pop("uuid")
+                if unit == "u02":
+                    h.make_unit(case["runner"] / "units/u02", 2, 8)
+                    h.set_manifest(case["runner"], case["key"],
+                                   h.sha((case["runner"] / "freeze.json").read_bytes()))
                 env = h.fake_environment(tmp, **overrides)
                 record = self.assert_record(case, h.launch(case, env))
                 self.assertEqual(record["status"], "refused")
                 self.assertEqual(record["reason"]["code"], reason)
+                self.assertEqual(record["reason"]["unit"], unit)
                 self.assert_unscored(record)
-                self.assert_no_calls(env, {"build", "create", "run", "start"})
+                self.assert_no_calls(env, forbidden)
+                if unit == "u02":
+                    creates = [line for line in h.fake_log(env)
+                               if isinstance(line, list) and line[:2] == ["podman", "create"]]
+                    self.assertEqual(len(creates), 1, creates)
+                    self.assertIn("sa-test-run-u01", creates[0])
 
     def test_flooding_the_result_or_either_log_stream_hits_the_byte_cap_before_parsing(self):
         """Flooding the result or either log stream hits the byte cap before parsing"""
@@ -375,8 +421,43 @@ class SealedRunTests(unittest.TestCase):
                 self.assertEqual(actual[name], value, name)
             self.assertNotIn("per_unit", actual)
             self.assertEqual(actual["candidates_sha256"], candidates_digest(candidates))
+
+            # The entry step stages copies of the non-secret files only and
+            # refuses to start while the private drive is mounted (385b).
+            fake_drive = root / "fake-drive"
+            shutil.copytree(case["runner"], fake_drive)
+            shutil.copyfile(case["key"], fake_drive / "key.json")
+            (fake_drive / "seed").write_text("0" * 32 + "\n")
+            (fake_drive / "entries").mkdir()
+            (fake_drive / "reviews").mkdir()
+            shutil.copyfile(case["entry"], fake_drive / "entries" / (record["entry_sha256"] + ".py"))
+            shutil.copyfile(case["review"],
+                            fake_drive / "reviews" / (record["review"]["record_sha256"] + ".json"))
+            for kind in ("trusted", "entry"):
+                (fake_drive / (kind + ".oci")).write_bytes(b"not an archive")
+            handoff = root / "fake-handoff"
+            staged = h.python("scorer/replay.py", "stage", case["record"], fake_drive, handoff)
+            self.assertEqual((staged.returncode, staged.stdout), (0, "staged\n"), staged.stderr)
+            secrets = {(fake_drive / name).read_bytes() for name in ("key.json", "seed")}
+            staged_files = [p for p in handoff.rglob("*") if p.is_file()]
+            self.assertTrue(staged_files)
+            for path in staged_files:
+                self.assertNotIn(path.name, {"key.json", "seed", "record.json"})
+                self.assertNotIn(path.read_bytes(), secrets)
+            for name, uuid, overrides in (
+                    ("mounted", h.DRIVE_UUID, {"FAKE_FINDMNT_MOUNTED": "1"}),
+                    ("all-zero UUID", "00000000-0000-0000-0000-000000000000", {})):
+                with self.subTest(drive=name):
+                    env = h.fake_environment(root / name, **overrides)
+                    (root / name).mkdir()
+                    refused = h.python("scorer/replay.py", "run", handoff, root / name / "results",
+                                       "--private-uuid", uuid, env=env)
+                    self.assertEqual((refused.returncode, refused.stdout),
+                                     (1, "refused: private_mounted\n"), refused.stderr)
+                    self.assert_no_calls(env, {"load", "build", "create", "run", "start"})
+                    self.assertFalse((root / name / "results").exists())
             if not PODMAN:
-                self.skipTest(h.SKIP + "; saved-candidate re-score passed")
+                self.skipTest(h.SKIP + "; saved-candidate re-score and drive refusal passed")
 
             # Bind the live commit and image at invocation, then create the
             # private drive alone that replay consumes after runner clean-up.
@@ -428,14 +509,25 @@ class SealedRunTests(unittest.TestCase):
                 "os.execv(" + repr(real_podman) + ", [" + repr(real_podman) + ", *sys.argv[1:]])\n")
             wrapper.chmod(0o755)
             audit_env = {"PATH": str(audit_dir) + os.pathsep + os.environ.get("PATH", "")}
-            replay = h.python("scorer/replay.py", live_scored, drive, env=audit_env, timeout=300)
-            self.assertEqual(replay.returncode, 0, replay.stderr)
+            handoff, results = root / "handoff", root / "replay-results"
+            staged = h.python("scorer/replay.py", "stage", live_scored, drive, handoff, env=audit_env)
+            self.assertEqual(staged.stdout, "staged\n", staged.stderr)
+            rerun = h.python("scorer/replay.py", "run", handoff, results,
+                             "--private-uuid", h.DRIVE_UUID, env=audit_env, timeout=300)
+            self.assertEqual((rerun.returncode, rerun.stdout), (0, "ran: ran\n"), rerun.stderr)
             calls = [json.loads(line) for line in audit_log.read_text().splitlines()]
             self.assertEqual(sum(call[0] == "create" for call in calls), 3, calls)
             self.assertEqual(sum(call[0] == "start" for call in calls), 3, calls)
+            # No container argument names the drive: the entry saw staged copies only.
+            self.assertNotIn(str(drive), json.dumps(calls))
             self.assert_teardown(live)
+            scored = h.python("scorer/replay.py", "score", live_scored, drive, results,
+                              env=audit_env, timeout=300)
+            self.assertEqual((scored.returncode, scored.stdout), (0, "equal\n"), scored.stderr)
+            self.assertEqual(len(audit_log.read_text().splitlines()), len(calls),
+                             "the scoring step runs no container")
             changed = root / "changed-record.json"
             h.write_json(changed, dict(live_record, score=live_record["score"] + 1))
-            mismatch = h.python("scorer/replay.py", changed, drive, timeout=300)
+            mismatch = h.python("scorer/replay.py", "score", changed, drive, results, timeout=300)
             self.assertNotEqual(mismatch.returncode, 0)
             self.assertIn("score", mismatch.stdout + mismatch.stderr)

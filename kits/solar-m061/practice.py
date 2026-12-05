@@ -33,6 +33,10 @@ def main():
     parser.add_argument('--cache', type=Path)
     args = parser.parse_args()
     rows = [json.loads(line) for line in Path(__file__).with_name('practice.jsonl').read_text().splitlines()]
+    # The packed bytes every rebuild must give, on any machine (RULES.md).
+    expected = dict(line.split('  ')[::-1] for line in
+                    Path(__file__).with_name('practice.sha256').read_text().splitlines())
+    packed_names = []
     for unit in dict.fromkeys(row['unit'] for row in rows):
         selected = [row for row in rows if row['unit'] == unit]
         packed = {}
@@ -51,12 +55,18 @@ def main():
             packed[name] = pack.encode(pack.load_original(io.BytesIO(data)))
         packed['times.json'] = pack.times_json(pack.frame_names(len(selected)),
                                                pack.hours([r['file'] for r in selected]))
+        for name, data in packed.items():
+            packed_names.append(f'{unit}/{name}')
+            if expected.get(f'{unit}/{name}') != hashlib.sha256(data).hexdigest():
+                raise ValueError(f'refused: packed digest differs from practice.sha256: {unit}/{name}')
         out = args.outdir / unit
         out.mkdir(parents=True, exist_ok=True)
         for name, data in packed.items():
             (out / name).write_bytes(data)
         print(unit, 'original_bytes', total, 'packed_bytes', sum(map(len, packed.values())),
               ' '.join(f'{name}={hashlib.sha256(data).hexdigest()}' for name, data in packed.items()))
+    if sorted(packed_names) != sorted(expected):
+        raise ValueError('refused: practice.sha256 lists other files')
 
 
 if __name__ == '__main__':

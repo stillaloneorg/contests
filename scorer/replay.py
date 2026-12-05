@@ -1,4 +1,4 @@
-"""Reproduce a private result offline from its frozen drive layout."""
+"""Reproduce a private result offline in two steps; the entry never runs beside the drive."""
 import argparse
 import hashlib
 import json
@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ''):
     sys.path.insert(0, str(ROOT))
 from scorer.prepare import KitError, PrepareError, _current_commit, kit_sha256
+from sealed.run import private_gate
 
 
 def sha(path):
@@ -83,8 +84,67 @@ def first_difference(expected, actual, prefix=''):
     return None if expected == actual else prefix
 
 
-def replay(record, drive):
-    if command('git', '-C', ROOT, 'status', '--porcelain').stdout.strip():
+def stage(record, drive, handoff):
+    """As operator, drive mounted: copy the runner's inputs, never the key or originals."""
+    entry, review = record.get('entry_sha256'), (record.get('review') or {}).get('record_sha256')
+    if not all(isinstance(d, str) and re.fullmatch('[0-9a-f]{64}', d) for d in (entry, review)):
+        return 'entry_sha256'
+    if handoff.exists() and (not handoff.is_dir() or any(handoff.iterdir())):
+        return 'handoff'
+    handoff.mkdir(parents=True, exist_ok=True)
+    # copytree keeps the packed files' constant times, as the run saw them.
+    shutil.copytree(drive / 'units', handoff / 'units')
+    for source, target in (('freeze.json', 'freeze.json'), ('set.json', 'set.json'),
+                           ('entries/' + entry + '.py', 'entry.py'),
+                           ('reviews/' + review + '.json', 'review.json'),
+                           ('trusted.oci', 'trusted.oci'), ('entry.oci', 'entry.oci')):
+        shutil.copy2(drive / source, handoff / target)
+    return None
+
+
+def clean_clone():
+    return not command('git', '-C', ROOT, 'status', '--porcelain').stdout.strip()
+
+
+def run(handoff, results, private_uuid):
+    """As runner, drive unplugged: re-run the frozen entry on the staged copies."""
+    # Before any image load: the drive must be unplugged and no container left.
+    if not private_gate(private_uuid):
+        return 'private_mounted'
+    if not clean_clone():
+        return 'worktree'
+    frozen = json.loads((handoff / 'freeze.json').read_bytes())
+    kit_name = frozen.get('kit')
+    if not isinstance(kit_name, str) or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.-]*', kit_name):
+        return 'kit'
+    try:
+        archived = archive_ids(handoff / 'entry.oci')
+        loaded = (load_image(handoff / 'trusted.oci', frozen['trusted_image'])
+                  and len(archived) == 1 and load_image(handoff / 'entry.oci', archived.pop()))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError,
+            tarfile.TarError, subprocess.SubprocessError):
+        loaded = False
+    if not loaded:
+        return 'image'
+    subprocess.run([
+        sys.executable, str(ROOT / 'sealed/run.py'), '--entry', str(handoff / 'entry.py'),
+        '--review', str(handoff / 'review.json'), '--set', str(handoff),
+        '--kit', str(ROOT / 'kits' / kit_name), '--private-uuid', private_uuid,
+        '--run-id', 'replay-' + uuid.uuid4().hex, '--trusted-image', frozen['trusted_image'],
+        '--results', str(results), '--out', str(results / 'record.json')],
+        capture_output=True, text=True)
+    if not (results / 'record.json').is_file():
+        return 'status'
+    ran = json.loads((results / 'record.json').read_bytes())
+    # An original refused record has no entry image, so a refusal never reproduces one.
+    if ran.get('status') == 'refused':
+        return (ran.get('reason') or {}).get('code') or 'status'
+    return None
+
+
+def score(record, drive, results):
+    """As operator, drive mounted: check the drive, score the stored run and compare."""
+    if not clean_clone():
         return 'worktree'
     if _current_commit() != record.get('scorer_commit'):
         return 'scorer_commit'
@@ -119,59 +179,64 @@ def replay(record, drive):
     settings = json.loads((kit / 'kit.json').read_bytes())
     if record['limits'] != settings['limits']:
         return 'limits'
+    # The drive's archives are read as files; this account runs no container.
     for kind in ('trusted', 'entry'):
         try:
-            matches = load_image(drive / (kind + '.oci'), record['image'][kind])
-        except (OSError, ValueError, KeyError, TypeError, AttributeError,
-                tarfile.TarError, subprocess.SubprocessError):
+            matches = archive_ids(drive / (kind + '.oci')) == {image_id(record['image'][kind])}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError):
             matches = False
         if not matches:
             return 'image.' + kind
-    entry = drive / 'entries' / (record['entry_sha256'] + '.py')
-    review = drive / 'reviews' / (record['review']['record_sha256'] + '.json')
-    # This disposable folder contains only the runner inputs. The replay store
-    # stays mounted for scoring; its UUID is deliberately not the run gate's UUID.
-    with tempfile.TemporaryDirectory(prefix='.sa-replay-', dir=ROOT) as tmp:
-        folder = Path(tmp)
-        runner, results = folder / 'runner', folder / 'results'
-        shutil.copytree(drive / 'units', runner / 'units')
-        for name in ('freeze.json', 'set.json'):
-            shutil.copy2(drive / name, runner / name)
-        ran, scored = folder / 'ran.json', folder / 'scored.json'
-        result = subprocess.run([
-            sys.executable, str(ROOT / 'sealed/run.py'), '--entry', str(entry),
-            '--review', str(review), '--set', str(runner), '--kit', str(kit),
-            '--private-uuid', '00000000-0000-0000-0000-000000000000',
-            '--run-id', 'replay-' + uuid.uuid4().hex,
-            '--trusted-image', record['image']['trusted'], '--results', str(results),
-            '--out', str(ran)], capture_output=True, text=True)
-        if not ran.is_file():
-            return 'status'
-        if result.returncode and json.loads(ran.read_bytes()).get('status') == 'ran':
-            return 'status'
+    ran = results / 'record.json'
+    if not ran.is_file():
+        return 'status'
+    with tempfile.TemporaryDirectory(prefix='sa-replay-') as tmp:
+        scored = Path(tmp) / 'scored.json'
         # A failed run is passed through unchanged by score.py.
         command(sys.executable, ROOT / 'scorer/score.py', '--record', ran,
                 '--key', drive / 'key.json', '--candidates', results,
                 '--kit', kit, '--out', scored)
         actual = json.loads(scored.read_bytes())
-        ignored = {'measured', 'run_at'}
-        return first_difference({k: v for k, v in record.items() if k not in ignored},
-                                {k: v for k, v in actual.items() if k not in ignored})
+    ignored = {'measured', 'run_at'}
+    return first_difference({k: v for k, v in record.items() if k not in ignored},
+                            {k: v for k, v in actual.items() if k not in ignored})
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('record', type=Path)
-    parser.add_argument('drive', type=Path)
+    steps = parser.add_subparsers(dest='step', required=True)
+    staged = steps.add_parser('stage', help='operator, drive mounted')
+    for name in ('record', 'drive', 'handoff'):
+        staged.add_argument(name, type=Path)
+    rerun = steps.add_parser('run', help='runner, drive unplugged')
+    rerun.add_argument('handoff', type=Path)
+    rerun.add_argument('results', type=Path)
+    rerun.add_argument('--private-uuid', required=True)
+    scored = steps.add_parser('score', help='operator, drive mounted')
+    for name in ('record', 'drive', 'results'):
+        scored.add_argument(name, type=Path)
     args = parser.parse_args()
     try:
-        different = replay(json.loads(args.record.read_bytes()), args.drive.resolve())
+        if args.step == 'stage':
+            different = stage(json.loads(args.record.read_bytes()), args.drive.resolve(),
+                              args.handoff.resolve())
+        elif args.step == 'run':
+            different = run(args.handoff.resolve(), args.results.resolve(), args.private_uuid)
+        else:
+            different = score(json.loads(args.record.read_bytes()), args.drive.resolve(),
+                              args.results.resolve())
     except PrepareError:
         different = 'scorer_commit'
     except (OSError, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError,
             subprocess.SubprocessError):
         different = 'inputs'
-    print('differs: ' + different if different else 'equal')
+    if args.step == 'score':
+        print('differs: ' + different if different else 'equal')
+    elif different:
+        print('refused: ' + different)
+    else:
+        print('staged' if args.step == 'stage' else
+              'ran: ' + json.loads((args.results / 'record.json').read_bytes())['status'])
     return 1 if different else 0
 
 

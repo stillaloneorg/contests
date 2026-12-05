@@ -46,6 +46,8 @@ Run the tests with Python 3.12 or later and the packages of `sealed/requirements
 python -m unittest discover -s tests -t .
 ```
 
+Commit first: preparation and the launcher refuse a clone whose tracked files differ from `HEAD`, so a test run on uncommitted changes reports `not_frozen` or `scorer_modified`.
+
 The six sandbox probe tests and the fixture's container replay need rootless Podman with cgroup v2. Without it they report "not run", and the sandbox is not verified.
 
 ## Workflow of a change

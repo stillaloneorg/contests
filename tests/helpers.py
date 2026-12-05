@@ -19,6 +19,8 @@ PYTHON = sys.executable
 FIXTURE = ROOT / "tests/fixture"
 IMAGE = "sha256:" + "1" * 64
 SKIP = "not run: no rootless Podman with cgroup v2"
+# A drive UUID that no test machine mounts; the launcher refuses the all-zero one.
+DRIVE_UUID = "0f5e8c2a-9d41-4b7e-a3c6-2d8f1e7b9a40"
 KIT = {
     "kit": "solar-m061",
     "unit": {"frame_px": 512, "frame_name": "frame_NNN.jpg", "times": "times.json",
@@ -102,18 +104,9 @@ def approved_review(entry_path):
 
 
 def current_commit():
-    """Read the local ref without invoking git or looking outside this repo."""
-    head = (ROOT / ".git/HEAD").read_text().strip()
-    if not head.startswith("ref: "):
-        return head
-    ref = head[5:]
-    path = ROOT / ".git" / ref
-    if path.exists():
-        return path.read_text().strip()
-    for line in (ROOT / ".git/packed-refs").read_text().splitlines():
-        if line.endswith(" " + ref):
-            return line.split()[0]
-    raise RuntimeError("Current local ref is unavailable")
+    """Ask git, which also resolves a linked worktree's HEAD."""
+    return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
+                          text=True, check=True).stdout.strip()
 
 
 def manifest(directory):
@@ -194,7 +187,7 @@ def gate_fixture(root, entry=None, limits=None, image=IMAGE, fixture_units=False
 def launch(case, env=None):
     return python("sealed/run.py", "--entry", case["entry"], "--review", case["review"],
                   "--set", case["runner"], "--kit", case["kitdir"], "--private-uuid",
-                  "00000000-0000-0000-0000-000000000000", "--run-id", case["run_id"],
+                  case.get("uuid", DRIVE_UUID), "--run-id", case["run_id"],
                   "--trusted-image", case["image"], "--out", case["record"],
                   "--results", case["results"], env=env,
                   timeout=case["kit"]["limits"]["wall_seconds"] + 60)

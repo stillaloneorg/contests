@@ -46,6 +46,8 @@ elif verb == "create":
     state_path.write_text(json.dumps(state))
     print("fake-container")
 elif verb == "inspect":
+    if "FAKE_PODMAN_INSPECT_PIDS" in os.environ:
+        state["HostConfig"]["PidsLimit"] = int(os.environ["FAKE_PODMAN_INSPECT_PIDS"])
     print(json.dumps([state]))
 elif verb == "start":
     # Killing the fake container leaves attach alive until its reader closes the

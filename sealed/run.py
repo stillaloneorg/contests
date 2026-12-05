@@ -83,8 +83,7 @@ def review_gate(args, record, kit):
                 or review.get('verdict') != 'approved'
                 or not all(isinstance(review.get(k), str) and review[k]
                            for k in ('model', 'model_version'))
-                or review.get('reason_code') not in ('none', 'embedded_data', 'obfuscation',
-                    'network', 'file_access', 'processes', 'resources', 'interface')):
+                or review.get('reason_code') != 'none'):
             return None, 'not_approved'
     except (OSError, ValueError):
         return None, 'not_approved'
@@ -184,6 +183,9 @@ def limits_gate(limits):
 
 
 def private_gate(uuid):
+    # An empty or all-zero UUID matches no drive, so it would switch the gate off.
+    if not re.fullmatch('[0-9A-Fa-f-]+', uuid) or not uuid.strip('0-'):
+        return False
     try:
         mount = subprocess.run(['findmnt', '-rn', '-S', 'UUID=' + uuid],
                                capture_output=True, timeout=30)
