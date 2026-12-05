@@ -123,11 +123,11 @@
   "limits": {
     "cpus": 1.0,
     "wall_seconds": 300,
-    "tasks": 32,
+    "tasks": 4,
     "memory": 3221225472,
     "scratch_bytes": 67108864,
     "result_bytes": 1048576,
-    "log_bytes": 1048576,
+    "log_bytes": 522,
     "entry_bytes": 262144
   }
 }
