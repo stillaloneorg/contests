@@ -239,7 +239,7 @@ install -d -m 2750 /srv/sa/replay-results
 podman ps -a -q
 ```
 
-Pass: `run` prints `ran: ` and a status; `podman ps -a -q` prints nothing. `run` refuses with `refused: private_mounted` while the drive is mounted or any container is left, before it loads an image.
+Pass: `run` prints `ran: ` and a status; `podman ps -a -q` prints nothing. `run` refuses with `refused: private_mounted` while the drive is mounted or any container is left, and with `refused: results` when the results folder is not empty, before it loads an image.
 
 Plug the drive in, then score and compare, as `operator` in `~/contests`:
 

@@ -113,6 +113,9 @@ def run(handoff, results, private_uuid):
         return 'private_mounted'
     if not clean_clone():
         return 'worktree'
+    # A stale record or candidates would be scored as if this run wrote them.
+    if results.exists() and any(results.iterdir()):
+        return 'results'
     frozen = json.loads((handoff / 'freeze.json').read_bytes())
     kit_name = frozen.get('kit')
     if not isinstance(kit_name, str) or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.-]*', kit_name):

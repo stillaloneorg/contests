@@ -124,6 +124,7 @@ class SealedRunTests(unittest.TestCase):
             ({}, {"FAKE_PODMAN_INSPECT_PIDS": "33"}, "limit_unavailable", "u01", {"run", "start"}),
             ({}, {"FAKE_FINDMNT_MOUNTED": "1"}, "private_mounted", None, before_start),
             ({}, {"uuid": "00000000-0000-0000-0000-000000000000"}, "private_mounted", None, before_start),
+            ({}, {"uuid": "deadbeef"}, "private_mounted", None, before_start),
             ({}, {"FAKE_PODMAN_PS": "leftover\n"}, "private_mounted", None, before_start),
             # Checks: launch, u01, u02. The drive appears before u02's container.
             ({}, {"FAKE_FINDMNT_MOUNTED_FROM": "3"}, "private_mounted", "u02", set()),
@@ -456,6 +457,16 @@ class SealedRunTests(unittest.TestCase):
                                      (1, "refused: private_mounted\n"), refused.stderr)
                     self.assert_no_calls(env, {"load", "build", "create", "run", "start"})
                     self.assertFalse((root / name / "results").exists())
+            # A results folder holding anything (a stale record, old candidates) is refused.
+            stale = root / "stale-results"
+            stale.mkdir()
+            h.write_json(stale / "record.json", dict(record, status="ran"))
+            (root / "stale-env").mkdir()
+            env = h.fake_environment(root / "stale-env")
+            refused = h.python("scorer/replay.py", "run", handoff, stale, "--private-uuid", h.DRIVE_UUID,
+                               env=env)
+            self.assertEqual((refused.returncode, refused.stdout), (1, "refused: results\n"), refused.stderr)
+            self.assert_no_calls(env, {"load", "build", "create", "run", "start"})
             if not PODMAN:
                 self.skipTest(h.SKIP + "; saved-candidate re-score and drive refusal passed")
 

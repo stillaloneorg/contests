@@ -183,8 +183,8 @@ def limits_gate(limits):
 
 
 def private_gate(uuid):
-    # An empty or all-zero UUID matches no drive, so it would switch the gate off.
-    if not re.fullmatch('[0-9A-Fa-f-]+', uuid) or not uuid.strip('0-'):
+    # Only an ext4 UUID; an empty, garbled or all-zero one matches no drive and would switch the gate off.
+    if not re.fullmatch('[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', uuid) or not uuid.strip('0-'):
         return False
     try:
         mount = subprocess.run(['findmnt', '-rn', '-S', 'UUID=' + uuid],
