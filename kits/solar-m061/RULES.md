@@ -14,7 +14,7 @@ The hidden set is drawn after every entry to be scored on it has been reviewed a
 
 ## Entry
 
-An entry is one UTF-8 file `detect.py` of at most 262,144 bytes. It is run as `python detect.py DAYDIR OUT.json` with Python 3.12, NumPy, SciPy and Pillow at the versions in `sealed/requirements.lock`, and the standard library. It must be deterministic. It runs with one CPU, no network and the limits in `kit.json`: 300 s wall time per unit, 3 GiB (3,221,225,472 bytes) of memory including its scratch, 4 tasks, 64 MiB (67,108,864 bytes) of scratch, 1 MiB (1,048,576 bytes) of result and 522 bytes of log.
+An entry is one UTF-8 file `detect.py` of at most 262,144 bytes. It is run as `python detect.py DAYDIR OUT.json` with Python 3.12, NumPy, SciPy and Pillow at the versions in `sealed/requirements.lock`, and the standard library. It must be deterministic. It runs with one CPU, no network and the limits in `kit.json`: 300 s wall time per unit, 3 GiB (3,221,225,472 bytes) of memory including its scratch, 4 tasks, 64 MiB (67,108,864 bytes) of scratch, 1 MiB (1,048,576 bytes) of result and 522 bytes of log. The log is everything the entry writes to standard output and standard error together; more than 522 bytes of log voids the entry.
 
 `OUT.json` is one JSON object with exactly two fields: `day`, the unit folder's name, and `candidates`, a list. Each candidate has exactly `frames` (increasing distinct frame indices), `xy` (one `[x, y]` pixel pair per frame, 0 ≤ x, y < 512) and `score` (a finite number). Any other field, a missing or malformed result, or a breach of a limit voids the entry.
 
