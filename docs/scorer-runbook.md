@@ -153,6 +153,47 @@ The reviewer reads `detect.py` and the public kit and answers `approved` or `ref
 
 Otherwise it answers `approved` with reason code `none`. The record is `review.json`, exactly `{"entry_sha256", "verdict", "reason_code", "model", "model_version", "checklist"}`. `checklist` is the SHA-256 of the bytes of this section, from the line `## Review checklist` up to and excluding the next line that starts with `## `.
 
+## Calibration (task 8.2)
+
+Once, after steps 1 to 6 pass and before the first draw. This is the only calibration that freezes limits (design D-14, Answer 3). It runs the reviewed incumbent on the five practice days through `sealed/run.py` with the trusted image, one day per run.
+
+It needs the guest network of step 3. It fetches the 250 practice frames listed in `kits/solar-m061/practice.jsonl`, 39,228,931 bytes, from the public SOHO archive at `soho.nascom.nasa.gov`. The archive needs no account and charges nothing. A rerun reads the frames from `~/.cache/sa-practice`. Nothing else is downloaded: the trusted image of step 4 is used as built. Close everything else first, because the memory rule reads `MemAvailable` just before the first day.
+
+As `runner` in `~/contests`, with the private drive unplugged:
+
+```sh
+~/sa-venv/bin/python scorer/calibrate.py --trusted-image sha256:<id>
+podman ps -a -q
+podman image prune -f
+```
+
+It takes about 15 to 25 minutes [estimated]. The first run spends about 8 minutes fetching, then runs five days of 50 frames each.
+
+Pass: it prints `PASS: freeze these limits in kits/solar-m061/kit.json`, then the limits as JSON, then the path of its record in `/srv/sa/calibration/`; `podman ps -a -q` prints nothing. The record holds, per day, wall seconds, CPU seconds, peak memory, peak tasks, result bytes, log bytes and the SHA-256 of the candidates (`candidates_sha256`), which task 8.2.1 compares with the second operator's. It also holds `MemTotal`, `MemAvailable`, swap and `numpy.show_runtime()` from the trusted image.
+
+How the limits are derived:
+
+- `memory`: the smallest of twice the incumbent's peak, 3 GiB, and `MemAvailable` less 1.5 GiB.
+- `tasks`, `result_bytes` and `log_bytes`: twice the incumbent's maximum, never above the provisional value.
+- `cpus` (1.0), `wall_seconds` (300), `scratch_bytes` and `entry_bytes` keep their provisional values.
+
+It prints `STOP:` and a reason, and freezes nothing, when any of these holds:
+
+- a day does not end `ran`;
+- a figure is missing;
+- the peak memory plus 1.5 GiB exceeds `MemAvailable`;
+- the slowest day's seconds per frame, times 110 frames, exceed 200 s.
+
+On STOP Fred decides. The record holds every figure measured.
+
+Freeze, on PASS: one pull request that changes only these files:
+
+- the `limits` of `kits/solar-m061/kit.json`, set to the printed values;
+- the limits sentence of `kits/solar-m061/RULES.md`, which quotes them and calls them provisional;
+- `MANIFEST`, regenerated with `python scorer/prepare.py manifest kits/solar-m061`.
+
+Its description records the new `kit.sha256` (the value that command prints) and the per-day figures. Merge it before the draw. Bring the merged commit to both clones by a new bundle, as in step 4, with `git fetch /srv/sa/contests.bundle` and `git checkout <named commit>`. The trusted image stays as built.
+
 ## 7. Prepare, run, score
 
 Use a commit whose `kit.json` limits are final: a refreeze (task 8.2) is merged first. Choose a set name and a run name once; the examples use `set-01` and `run-01`.

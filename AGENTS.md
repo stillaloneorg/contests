@@ -14,7 +14,7 @@ Keep the published rules, scoring code and entrant data together for each round.
 
 - `kits/<kit>/`: one frozen kit. `MANIFEST` lists the SHA-256 of every release file; `kit.sha256` is the SHA-256 of `MANIFEST`. Regenerate it with `python scorer/prepare.py manifest kits/<kit>` after any change to a kit file.
 - `sealed/`: the trusted image (`Containerfile`, hashed `requirements.lock`), the launcher `run.py` and the in-container collector `entry.py`.
-- `scorer/`: private preparation (`prepare.py`), validation, scoring and replay. `validate.py`, `score.py` and `replay.py` use the standard library only.
+- `scorer/`: private preparation (`prepare.py`), validation, scoring, replay and the calibration of task 8.2 (`calibrate.py`). `validate.py`, `score.py`, `replay.py` and `calibrate.py` use the standard library only.
 - `tests/`: synthetic units, dummy keys, probe entries and fakes only.
 - `docs/scorer-runbook.md`: the owner's steps on the scoring machine.
 - Private, never in a repository: hidden sets, keys, seeds, originals, date maps, overlays of a hidden set, result records and per-unit candidates. They live on the private drive.
