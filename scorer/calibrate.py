@@ -101,8 +101,12 @@ def run_day(args, work, freeze_bytes, name, run_id):
                     '--run-id', f'{run_id}-{name}', '--trusted-image', args.trusted_image,
                     '--results', str(results), '--out', str(results / 'record.json')])
     record = json.loads((results / 'record.json').read_bytes())
+    # Task 8.2.1 compares a second machine's candidates with these; practice data is public.
+    candidates = results / 'u01.json'
+    digest = hashlib.sha256(candidates.read_bytes()).hexdigest() if record['status'] == 'ran' else None
     return {'unit': name, 'frames': len(list(source.glob('frame_*.jpg'))),
-            'status': record['status'], 'reason': record['reason'], 'measured': record['measured']}
+            'status': record['status'], 'reason': record['reason'], 'measured': record['measured'],
+            'candidates_sha256': digest}
 
 
 def main(argv=None):

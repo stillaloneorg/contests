@@ -1,5 +1,6 @@
 """Calibration on the scoring machine (task 8.2, design D-14). Synthetic units only."""
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -117,13 +118,17 @@ class CalibrationCommandTests(unittest.TestCase):
 
     def test_every_practice_day_runs_through_the_launcher_and_a_missing_figure_stops(self):
         """Mutations: a day skipped by the loop; a set the launcher refuses; a figure the
-        launcher could not read (no cgroup under the fake Podman) passed as measured."""
+        launcher could not read (no cgroup under the fake Podman) passed as measured; the
+        candidates' digest dropped, or taken of the log or record instead (task 8.2.1)."""
         with h.temporary_directory() as tmp:
             root = Path(tmp)
             code, out, record = self.calibrate(root, h.fake_environment(root))
             self.assertEqual(code, 1)
             self.assertEqual([d["unit"] for d in record["days"]], DAYS)
             self.assertEqual({d["status"] for d in record["days"]}, {"ran"}, record["days"])
+            # The fake entry returns no candidates; run.py writes them as "[]\n".
+            self.assertEqual({d["candidates_sha256"] for d in record["days"]},
+                             {hashlib.sha256(b"[]\n").hexdigest()})
             self.assertEqual(record["days"][0]["day"], "20110701")
             self.assertEqual(record["verdict"], "STOP")
             self.assertIn("p01: cpu_s_max missing", record["reason"])

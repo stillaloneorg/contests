@@ -169,7 +169,7 @@ podman image prune -f
 
 It takes about 15 to 25 minutes [estimated]. The first run spends about 8 minutes fetching, then runs five days of 50 frames each.
 
-Pass: it prints `PASS: freeze these limits in kits/solar-m061/kit.json`, then the limits as JSON, then the path of its record in `/srv/sa/calibration/`; `podman ps -a -q` prints nothing. The record holds, per day, wall seconds, CPU seconds, peak memory, peak tasks, result bytes and log bytes. It also holds `MemTotal`, `MemAvailable`, swap and `numpy.show_runtime()` from the trusted image.
+Pass: it prints `PASS: freeze these limits in kits/solar-m061/kit.json`, then the limits as JSON, then the path of its record in `/srv/sa/calibration/`; `podman ps -a -q` prints nothing. The record holds, per day, wall seconds, CPU seconds, peak memory, peak tasks, result bytes, log bytes and the SHA-256 of the candidates (`candidates_sha256`), which task 8.2.1 compares with the second operator's. It also holds `MemTotal`, `MemAvailable`, swap and `numpy.show_runtime()` from the trusted image.
 
 How the limits are derived:
 
