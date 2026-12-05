@@ -86,12 +86,13 @@ Check the six probes (network, writes, reads, processes, CPU and memory), effect
 
 ## 6. Review log
 
-Review model: <one line: model name and version, filled in at the first review>.
+Review model: Muse Spark, `muse-spark-1.3`, read-only workspace with file-reading tools only (no shell).
 
 Each review happens on the operator's Mac, before any run of that entry (calibration included). The agent is confined to a folder holding only the entry and the public kit, reads with file-reading tools only (no shell, no interpreter) and answers with codes. The record travels with the bundle. Free-text notes and dates stay in the operator's private notes.
 
 | Entry SHA-256 | Verdict | Reason code | Model | Version |
 | --- | --- | --- | --- | --- |
+| `ad10ecf207cfd9c9aa67a0c0ab05f149a5b01c28e91cfb9a712f9ce88f3e4818` (incumbent, entry A) | approved | none | Muse Spark | muse-spark-1.3 |
 
 ## Review checklist
 
