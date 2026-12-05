@@ -16,14 +16,14 @@ Values you substitute: `<named commit>` (40 hex characters), `<id>` (the trusted
 
 The 2012 MacBook Pro (Intel i5-3230M, 2 cores, 4 threads, x86-64-v2, 7.6 GB RAM) with a fresh Omarchy, no browser sign-in, no SSH keys, no Git or cloud credentials and no password manager.
 
-Create the two accounts and the hand-off folder once, from your own administrator account (they did not exist on 2026-12-04). `-K SUB_UID_COUNT=0` stops `useradd` giving either account container user ids by itself; only `runner` gets them.
+Create the two accounts and the hand-off folder once, from your own administrator account (they did not exist on 2026-12-04). On Omarchy `useradd` gives every new account a range of container user ids, even with `-K SUB_UID_COUNT=0` (seen on 2026-12-05). `runner` keeps the range `useradd` gave it, which overlaps no other account; the `sed` line removes `operator`'s range, which runs no container. Edit the files with `sed`: `usermod --del-subuids` refuses while `runner`'s lingering user manager runs.
 
 ```sh
-sudo useradd -m -s /bin/bash -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0 operator
-sudo useradd -m -s /bin/bash -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0 runner
+sudo useradd -m -s /bin/bash operator
+sudo useradd -m -s /bin/bash runner
+sudo sed -i '/^operator:/d' /etc/subuid /etc/subgid
 sudo passwd operator
 sudo passwd runner
-sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 runner
 sudo loginctl enable-linger runner
 sudo groupadd sa
 sudo usermod -aG sa operator
@@ -31,7 +31,7 @@ sudo usermod -aG sa runner
 sudo install -d -o root -g sa -m 2770 /srv/sa
 ```
 
-Pass: for each of `operator` and `runner`, `ls -a ~/.ssh ~/.config/gh ~/.git-credentials ~/.local/share/keyrings 2>/dev/null` prints nothing; `grep -h '^operator:' /etc/subuid /etc/subgid` prints nothing; `grep -h '^runner:' /etc/subuid /etc/subgid` prints `runner:100000:65536` twice; `id -nG operator` and `id -nG runner` each include `sa`; `stat -c '%U %G %a' /srv/sa` prints `root sa 2770`.
+Pass: for each of `operator` and `runner`, `ls -a ~/.ssh ~/.config/gh ~/.git-credentials ~/.local/share/keyrings 2>/dev/null` prints nothing; `grep -h '^operator:' /etc/subuid /etc/subgid` prints nothing; `grep -c '^runner:' /etc/subuid /etc/subgid` prints `/etc/subuid:1` and `/etc/subgid:1`; `for f in /etc/subuid /etc/subgid; do sort -t: -k2,2n "$f" | awk -F: -v f="$f" 'NR > 1 && $2 < e { print f ": overlap: " $0 } $2 + $3 > e { e = $2 + $3 }'; done` prints nothing; `id -nG operator` and `id -nG runner` each include `sa`; `stat -c '%U %G %a' /srv/sa` prints `root sa 2770`.
 
 The private drive, once: plug it in, find its partition with `lsblk -o NAME,SIZE,LABEL,MOUNTPOINT`, then format it (this erases it) and give it to `operator`. Replace `sdX1` with the partition `lsblk` showed:
 
@@ -46,6 +46,8 @@ sudo umount /mnt
 From then on, `operator` mounts it with `udisksctl mount -b /dev/disk/by-label/PRIVATE` (it appears at `/run/media/operator/PRIVATE`) and removes it with `udisksctl unmount -b /dev/disk/by-label/PRIVATE`, then unplugs it.
 
 ## 2. No agent access
+
+While the private drive is plugged in, no command whose output an AI agent reads may list or print anything from it.
 
 Pass: `command -v claude codex grok agy gemini` prints nothing; `systemctl is-enabled sshd` does not print `enabled`; no remote-desktop service runs (`systemctl list-units --type=service --state=running | grep -Ei 'vnc|rdp|anydesk|teamviewer|rustdesk'` prints nothing).
 
