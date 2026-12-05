@@ -2,15 +2,18 @@
 
 This repository is for the detector contests at stillalone.org. It is the home for contest rules, kits, scoring code and data released to entrants.
 
-The repository is private and being set up. Nothing has been published. It contains only the repository skeleton.
+The repository is private and being set up. Nothing has been published. It holds the contest scorer of row 31: one frozen kit (`kits/solar-m061/`), the sealed container run (`sealed/`), private preparation, validation, scoring and replay (`scorer/`), and the owner's runbook (`docs/scorer-runbook.md`).
 
 ## Run and check locally
 
-There is no application to run or test suite to install. From the repository root, check that the instruction files match and that the patch passes Git’s whitespace check.
+From the repository root, check that the instruction files match and that the patch passes Git’s whitespace check, then run the tests with Python 3.12 or later and the packages of `sealed/requirements.lock`. The sandbox probe tests need rootless Podman with cgroup v2 and otherwise report "not run".
 
 ```sh
 cmp CLAUDE.md AGENTS.md
 git -C "$PWD" diff --check
+python -m venv .venv
+.venv/bin/pip install --require-hashes --only-binary=:all: -r sealed/requirements.lock
+.venv/bin/python -m unittest discover -s tests -t .
 ```
 
 ## Deploy
