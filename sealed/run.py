@@ -215,7 +215,7 @@ def build_entry(trusted, entry, parent):
 
 def create_args(name, run_id, unit, image, limits):
     return ['podman', 'create', '--name', name, '--label', 'stillalone.run=' + run_id,
-            '--network=none', '--no-hosts', '--dns=none', '--read-only', '--user=65534:65534',
+            '--network=none', '--no-hosts', '--read-only', '--user=65534:65534',
             '--read-only-tmpfs=false', '--ipc=none', '--cap-drop=all',
             '--security-opt=no-new-privileges', f"--cpus={limits['cpus']}",
             f"--memory={limits['memory']}", f"--memory-swap={limits['memory']}",
@@ -276,7 +276,8 @@ def attached(name, limits, measured):
     """Read neither pipe beyond its cap plus one, even when both are flooding."""
     buffers = {'result_bytes': bytearray(), 'log_bytes': bytearray()}
     started = time.monotonic()
-    process = subprocess.Popen(['podman', 'start', '--attach', name],
+    # Passthrough hands our fds to the entry: never pass the operator's stdin.
+    process = subprocess.Popen(['podman', 'start', '--attach', name], stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     breach, path = None, None
     next_inspect = started

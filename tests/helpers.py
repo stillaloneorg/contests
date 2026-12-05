@@ -239,7 +239,9 @@ def trusted_image():
                          "-f", ROOT / "sealed/Containerfile", ROOT, timeout=60)
     if result.returncode:
         raise AssertionError("Offline trusted test image unavailable: " + result.stderr)
-    return result.stdout.strip().splitlines()[-1]
+    image = result.stdout.strip().splitlines()[-1]
+    # Podman prints a bare id; the freeze gate requires the "sha256:" form.
+    return image if image.startswith("sha256:") else "sha256:" + image
 
 
 def track(x=100, y=100, length=6):

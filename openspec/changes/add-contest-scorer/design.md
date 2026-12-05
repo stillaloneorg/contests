@@ -70,7 +70,7 @@ One container per unit, one at a time, started by `run.py` as the dedicated loca
 
 ```
 podman create --name sa-<run>-<unit> --label stillalone.run=<run>
-  --network=none --no-hosts --dns=none --read-only --user=65534:65534
+  --network=none --no-hosts --read-only --user=65534:65534
   --read-only-tmpfs=false --ipc=none
   --cap-drop=all --security-opt=no-new-privileges
   --cpus=<cpus> --memory=<memory> --memory-swap=<memory> --pids-limit=<tasks>
@@ -83,7 +83,7 @@ podman inspect sa-<run>-<unit>      # effective limits must equal kit.json
 podman start --attach sa-<run>-<unit>
 ```
 
-- **Mounts:** the unit read-only at `/in/<unit>`, so a detector that reports its folder's name reports the unit name, and the in-memory `/out`; no other bind of host data and no other writable mount. `--no-hosts` and `--dns=none` stop Podman writing `/etc/hosts` and `/etc/resolv.conf`; the runtime files it still provides (`/etc/hostname`, `/run/.containerenv`) are not writable by user 65534, which the write probe checks. `--read-only-tmpfs=false` stops Podman adding writable `/tmp`, `/var/tmp` and `/run`; `--ipc=none` removes `/dev/shm`. No host-writable bind, no runtime socket, no home, no credentials, no originals, no key. The default seccomp profile stays on.
+- **Mounts:** the unit read-only at `/in/<unit>`, so a detector that reports its folder's name reports the unit name, and the in-memory `/out`; no other bind of host data and no other writable mount. `--no-hosts` stops Podman writing `/etc/hosts`, and with `--network=none` Podman writes no `/etc/resolv.conf` (Podman 6 refuses `--dns=none` with it; decision 14); the runtime files it still provides (`/etc/hostname`, `/run/.containerenv`) are not writable by user 65534, which the write probe checks. `--read-only-tmpfs=false` stops Podman adding writable `/tmp`, `/var/tmp` and `/run`; `--ipc=none` removes `/dev/shm`. No host-writable bind, no runtime socket, no home, no credentials, no originals, no key. The default seccomp profile stays on.
 - **Before starting**, `run.py` refuses with reason `limit_unavailable` when any limit in `kit.json` is missing, not a number or outside its allowed range (every limit strictly positive; `cpus` at most 1.0; `wall_seconds` at most 300), or when `podman info` does not report cgroup v2 with the `cpu`, `memory` and `pids` controllers delegated to `runner`; and with reason `private_mounted` when a filesystem with the drive's UUID is mounted, or when `runner` has any container at all; it repeats this check before each unit's `podman create`. It creates the container, reads its effective CPU, memory, swap and task limits with `podman inspect`, and starts it only if they equal `kit.json`.
 - **Inside**, `sealed/entry.py` (trusted, read-only, PID 1) runs `python /entry/detect.py /in/<unit> /out/result.json` with the entry's stdout and stderr on the container's stderr, waits for it, then kills every other process in the container (`kill(-1, SIGKILL)` from PID 1, which spares itself), then opens `/out/result.json` with `O_NOFOLLOW | O_NONBLOCK`, requires on the open descriptor a regular file with one link and at most `limits.result_bytes`, and copies it to the container's stdout. An entry that kills or writes through the collector can only spoil its own result. Its exit code tells `run.py` which of these failed (entry exit code, no result, not a regular file, too large). When it exits, the kernel ends every process left in the container.
 - **Outside**, `run.py` reads stdout up to `result_bytes` + 1 and stderr up to `log_bytes` + 1; one byte over kills the container. It kills it at `wall_seconds`. Afterwards it reads `OOMKilled` and the exit code, then always runs `podman rm -f` and checks that no container with the run's label remains. A breach discards the unit's output.
@@ -211,7 +211,7 @@ Nothing runs on Cloudflare and no page changes, so the site's budget is untouche
 - The scoring machine is about 3 to 5 times slower than the lead's Mac [estimated, D-14]: the incumbent's longest days may pass the published 300 s with headroom, and the calibration then stops for Fred's decision. Calibration on that machine comes before any limit is frozen (Answer 3, task 8.2).
 - With 8 GB of RAM, an entry that needs more than the frozen memory cap (at most 3 GiB) fails with `limit`. Accepted for the proof; row 32 publishes the cap.
 - A replayer on a newer CPU may get different floating-point results; the check before the draw finds it and pins the code paths (D-14).
-- `--log-driver=passthrough`, `--no-hosts`, `--dns=none` and `memory.peak` depend on the Podman and kernel versions on Omarchy; the build checks both, and the probe suite fails if either is missing.
+- `--log-driver=passthrough`, `--no-hosts` and `memory.peak` depend on the Podman and kernel versions on Omarchy; the build checks both, and the probe suite fails if either is missing.
 - 20 units rank nothing; the proof proves the mechanism and replay only. Row 32 sets round size (at least about 150 plants [estimated: pilot 2, "Not verified"]).
 
 ## Rollback
