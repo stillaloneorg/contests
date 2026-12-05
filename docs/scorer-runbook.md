@@ -77,10 +77,12 @@ Record the image id as `sha256:<id>`. `freeze.json` carries it; the archive goes
 Pass, as `runner`: `podman info --format json` shows `"rootless": true`, `"cgroupVersion": "v2"` and `cpu`, `memory` and `pids` in `cgroupControllers`; `ls /sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/memory.peak` exists; the probe suite passes on this machine against that image:
 
 ```sh
-SA_TRUSTED_IMAGE=sha256:<id> ~/sa-venv/bin/python -m unittest tests.test_sealed_run -v
+SA_TEST_TRUSTED_IMAGE=sha256:<id> ~/sa-venv/bin/python -m unittest tests.test_sealed_run -v
 ```
 
 Every test must say `ok`; a `skipped` test is a failure here. `run.py` refuses with reason `private_mounted` while the private drive is mounted. Record the figures of task 2.4.
+
+Check the six probes (network, writes, reads, processes, CPU and memory), effective CPU/memory/swap/task limits, concurrent result/log caps, `memory.peak`, `cpu.stat`, sampled `pids.current`, and removal by run label. The fixture must also load both OCI archives, rebuild the entry image with the same id and print `equal` on replay. A host without rootless Podman does not verify these controls. The test helper uses `SA_TEST_TRUSTED_IMAGE`; without it, it tries an offline build from `sealed/Containerfile`.
 
 ## 6. Review log
 
@@ -143,6 +145,8 @@ Save the entry image archive and the validated candidates to the drive: as `runn
 ```
 
 Pass: replay prints `equal`.
+
+Replay first requires a clean clone at `scorer_commit`. It copies only packed units, `freeze.json` and `set.json` to a fresh runner folder, checks the key against `set.json` outside the containers and compares all fields except `measured` and `run_at`. The replay store remains mounted for re-scoring; replay supplies the nil UUID to the launcher's private-drive gate because the record contains no drive UUID. The normal scoring run must always supply the real private drive UUID. Entry image builds fix their creation timestamp and copied source metadata to zero so the image id can be reproduced.
 
 ## 8. Clean up
 

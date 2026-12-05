@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import subprocess
 import sys
 import time
 import urllib.error
@@ -81,25 +82,12 @@ def _json_bytes(value):
 
 
 def _current_commit():
-    # Resolve the local ref directly: this build must not execute git.
     root = Path(__file__).resolve().parents[1]
-    dotgit = root / '.git'
-    if dotgit.is_file():
-        dotgit = (root / dotgit.read_text().strip().removeprefix('gitdir: ')).resolve()
-        if not dotgit.is_relative_to(root):
-            raise PrepareError('scorer_commit_unavailable')
-    head = (dotgit / 'HEAD').read_text().strip()
-    if head.startswith('ref: '):
-        ref = head[5:]
-        if Path(ref).is_absolute() or '..' in Path(ref).parts:
-            raise PrepareError('scorer_commit_unavailable')
-        path = dotgit / ref
-        if path.is_file():
-            head = path.read_text().strip()
-        else:
-            packed = dotgit / 'packed-refs'
-            head = next((line.split()[0] for line in packed.read_text().splitlines()
-                         if line.endswith(' ' + ref)), '') if packed.exists() else ''
+    try:
+        head = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'],
+                              capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        raise PrepareError('scorer_commit_unavailable') from None
     if not re.fullmatch('[0-9a-f]{40}', head):
         raise PrepareError('scorer_commit_unavailable')
     return head
