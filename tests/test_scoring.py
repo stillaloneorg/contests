@@ -20,7 +20,9 @@ class ScoringTests(unittest.TestCase):
             root = Path(tmp)
             valid = root / "valid.json"
             valid.write_bytes(b'{"day":"u01","candidates":[]}')
-            (root / "symbolic.json").symlink_to(valid)
+            target = root / "target.json"
+            target.write_bytes(valid.read_bytes())
+            (root / "symbolic.json").symlink_to(target)
             os.link(valid, root / "hard.json")
             os.mkfifo(root / "pipe.json")
             for name in ("symbolic.json", "hard.json", "pipe.json"):
