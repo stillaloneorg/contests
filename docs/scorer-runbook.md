@@ -194,6 +194,8 @@ Freeze, on PASS: one pull request that changes only these files:
 
 Its description records the new `kit.sha256` (the value that command prints) and the per-day figures. Merge it before the draw. Bring the merged commit to both clones by a new bundle, as in step 4, with `git fetch /srv/sa/contests.bundle` and `git checkout <named commit>`. The trusted image stays as built.
 
+Record of the freeze (2026-12-05, scorer commit 689b077, record `cal20261205T175430Z`): PASS, five days of 50 frames, all `ran`; slowest day 77.0 s, peak memory 745,029,632 bytes, result 1,389 bytes, log 261 bytes, 2 tasks. Frozen: `tasks` 4 and `log_bytes` 522 as printed; `cpus`, `wall_seconds`, `scratch_bytes` and `entry_bytes` unchanged. Two printed values were overruled by Fred (P293). `result_bytes` stays at 1 MiB, not 2,778 bytes: the incumbent can exceed that on a planted day of 110 frames. `memory` stays at 3 GiB, not 1,490,059,264 bytes: 745 MB at 50 frames projects linearly to about 1.64 GB at 110 frames, above twice the peak; 3 GiB is under `MemAvailable` (5,165,191,168 bytes) less 1.5 GiB. New `kit.sha256`: `e304619fe08e9758166978663bc21ad56879e053a465419a8fd63261f2113906`.
+
 ## 7. Prepare, run, score
 
 Use a commit whose `kit.json` limits are final: a refreeze (task 8.2) is merged first. Choose a set name and a run name once; the examples use `set-01` and `run-01`.
