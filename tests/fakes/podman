@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Protocol fake, deliberately not evidence of container isolation."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import signal
+import sys
+import threading
+
+
+def log(value):
+    fd = os.open(os.environ["FAKE_LOG"], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+        os.write(fd, (json.dumps(value) + "\n").encode())
+    finally:
+        os.close(fd)
+
+
+args = sys.argv[1:]
+log(["podman", *args])
+state_path = Path(os.environ["FAKE_STATE"])
+state = json.loads(state_path.read_text()) if state_path.exists() else {}
+verb = args[0]
+if verb == "info":
+    print(os.environ.get("FAKE_PODMAN_INFO", json.dumps({
+        "host": {"security": {"rootless": True}, "cgroupVersion": "v2",
+                 "cgroupControllers": ["cpu", "memory", "pids"]}})))
+elif verb == "ps":
+    print(os.environ.get("FAKE_PODMAN_PS", ""), end="")
+elif verb == "build":
+    print("sha256:" + "2" * 64)
+elif verb == "create":
+    def flag(name):
+        for i, arg in enumerate(args):
+            if arg.startswith(name + "="):
+                return arg.split("=", 1)[1]
+            if arg == name:
+                return args[i + 1]
+        raise SystemExit("Missing create flag " + name)
+    state = {"HostConfig": {"NanoCpus": int(float(flag("--cpus")) * 1e9),
+                            "Memory": int(flag("--memory")),
+                            "MemorySwap": int(flag("--memory-swap")),
+                            "PidsLimit": int(flag("--pids-limit"))},
+             "State": {"OOMKilled": False, "ExitCode": 0, "CgroupPath": ""}}
+    state_path.write_text(json.dumps(state))
+    print("fake-container")
+elif verb == "inspect":
+    if "FAKE_PODMAN_INSPECT_PIDS" in os.environ:
+        state["HostConfig"]["PidsLimit"] = int(os.environ["FAKE_PODMAN_INSPECT_PIDS"])
+    print(json.dumps([state]))
+elif verb == "start":
+    # Killing the fake container leaves attach alive until its reader closes the
+    # pipes, as an external attach client would. Record actual successful writes.
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    def stream(fd, name, size):
+        count = 0
+        closed = False
+        # Linux supplies the exact pipe capacity; macOS pipes grow to 64 KiB.
+        capacity = (fcntl.fcntl(fd, fcntl.F_GETPIPE_SZ)
+                    if hasattr(fcntl, "F_GETPIPE_SZ") else 65536)
+        try:
+            while size == -1 or count < size:
+                amount = 4096 if size == -1 else min(4096, size - count)
+                count += os.write(fd, b"!" * amount)
+        except BrokenPipeError:
+            closed = True
+        finally:
+            log({"event": "stream", "stream": name, "written": count,
+                 "pipe_buffer": capacity, "pipe_closed": closed,
+                 "origin": os.environ.get("FAKE_LOG_ORIGIN", "result")})
+    stdout_size = int(os.environ.get("FAKE_PODMAN_STDOUT_BYTES", "0"))
+    stderr_size = int(os.environ.get("FAKE_PODMAN_STDERR_BYTES", "0"))
+    threads = []
+    for fd, name, size in [(1, "stdout", stdout_size), (2, "stderr", stderr_size)]:
+        if size:
+            thread = threading.Thread(target=stream, args=(fd, name, size))
+            thread.start()
+            threads.append(thread)
+    if not stdout_size:
+        os.write(1, b'{"day":"u01","candidates":[]}')
+    for thread in threads:
+        thread.join()
+elif verb in {"kill", "rm", "stop"}:
+    pass
+else:
+    sys.exit("Unsupported fake podman call: " + verb)

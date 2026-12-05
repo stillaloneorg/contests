@@ -2,8 +2,10 @@
 
 ## Stack
 
-None yet. The repository holds contest rules, kits, scoring code and the data released to entrants.
-The first change that adds code names its language, versions and test runner here.
+Python 3.12 or later. Kits, `sealed/entry.py` and `scorer/prepare.py` use NumPy 2.3.5, SciPy 1.16.3 and Pillow 12.0.0
+from `sealed/requirements.lock` (installed with `--require-hashes`); `scorer/validate.py`, `score.py`, `replay.py` and
+`sealed/run.py` use the standard library only. Entries run in rootless Podman containers built from `sealed/Containerfile`
+(`python:3.12-slim` pinned by digest). Tests: `python -m unittest discover -s tests -t .`.
 Nothing in this repository deploys.
 
 ## Invariants
