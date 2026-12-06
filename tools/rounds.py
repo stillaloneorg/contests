@@ -715,7 +715,12 @@ def main(argv=None):
                 manifest = Path.cwd() / 'kits' / result['kit'] / 'MANIFEST'
                 public.require(manifest.is_file() and sha(manifest.read_bytes()) == result['kit_sha256'],
                                'kit_identity')
-                kit = read(manifest.parent / 'kit.json')
+                # The settings must be the bytes the MANIFEST lists, as the site reads them.
+                listed = [line.split('  ', 1)[0] for line in manifest.read_text(encoding='utf-8').splitlines()
+                          if line.endswith('  kit.json')]
+                settings = (manifest.parent / 'kit.json').read_bytes()
+                public.require(listed == [sha(settings)], 'kit_identity')
+                kit = json.loads(settings)
             public.write(args.out, result, 'official', kit)
         else:
             changed = {'review': review, 'freeze': freeze, 'phase': phase, 'publish': publish,

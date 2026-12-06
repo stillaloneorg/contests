@@ -2012,6 +2012,23 @@ class RoundCommands(unittest.TestCase):
                 self.assertIn('kit_identity', output)
                 self.assertFalse(destination.exists())
 
+    # mutation: parse the local kit.json without checking it against the MANIFEST's entry.
+    def test_project_cli_refuses_settings_that_differ_from_the_manifest(self):
+        """An unchanged MANIFEST does not vouch for an altered local kit.json."""
+        result = official()
+        result.pop('replay')
+        result.update(schema='result.v1', candidates_sha256='f' * 64,
+                      run_at='2026-12-01T00:00:00Z')
+        result['review']['record_sha256'] = 'e' * 64
+        result['bootstrap'].update(champion='d' * 64, resamples=10000, seed=731)
+        settings = self.repo / 'kits/radio-m072/kit.json'
+        settings.write_bytes(settings.read_bytes() + b' ')
+        source, destination = self.root / 'result.v1.json', self.root / 'official.json'
+        put(source, result)
+        output = self.invoke('project', source, destination, success=False)
+        self.assertIn('kit_identity', output)
+        self.assertFalse(destination.exists())
+
     # mutation: pass entry_too_large straight through the projection command.
     def test_project_cli_maps_oversized_entries_offline(self):
         """The CLI exports an oversized entry as the public entry byte limit."""
