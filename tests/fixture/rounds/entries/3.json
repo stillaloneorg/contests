@@ -1,0 +1,22 @@
+{
+  "pr": 3,
+  "project_entry": false,
+  "revisions": [
+    {
+      "entry_sha256": "6d89b74b7f1530ab16d429fb5ef00bd407213699eee1a7868b7b384378535e01",
+      "practice": {
+        "reason": null,
+        "score": 1,
+        "status": "scored"
+      },
+      "review": {
+        "model": "invented-reviewer",
+        "model_version": "fixture-1",
+        "reason": "none",
+        "verdict": "approved"
+      },
+      "revision": "ddddddddddddddddddddddddddddddddddddddd3"
+    }
+  ],
+  "schema": "entry.v1"
+}
