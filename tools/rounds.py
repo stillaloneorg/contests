@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
@@ -127,10 +128,112 @@ def replay_evidence(fingerprint, scorer):
     raise public.RecordError('independent_replay')
 
 
+def yaml_scalar(text):
+    text = text.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in '"\'':
+        public.require(text[0] not in text[1:-1] and '\\' not in text, 'registry_format')
+        return text[1:-1]
+    if text in ('', 'null', '~'):
+        return None
+    if text in ('true', 'false'):
+        return text == 'true'
+    if re.fullmatch(r'-?[0-9]+', text):
+        return int(text)
+    if re.fullmatch(r'-?[0-9]+\.[0-9]+', text):
+        return float(text)
+    public.require(text[0] not in '{}[],:#&*!|>%@`"\'-?' and ': ' not in text, 'registry_format')
+    return text
+
+
+def yaml_flow(text, i):
+    while text[i] == ' ':
+        i += 1
+    if text[i] not in '{[':
+        match = re.compile(r'"[^"]*"|\'[^\']*\'|[^{}\[\],:]+').match(text, i)
+        public.require(match is not None, 'registry_format')
+        return yaml_scalar(match.group()), match.end()
+    close, result = ('}', {}) if text[i] == '{' else (']', [])
+    i += 1
+    while True:
+        while text[i] == ' ':
+            i += 1
+        if text[i] == close:
+            return result, i + 1
+        if close == '}':
+            key, i = yaml_flow(text, i)
+            public.require(type(key) is str and key not in result and text[i] == ':', 'registry_format')
+            result[key], i = yaml_flow(text, i + 1)
+        else:
+            item, i = yaml_flow(text, i)
+            result.append(item)
+        while text[i] == ' ':
+            i += 1
+        public.require(text[i] in (',', close), 'registry_format')
+        i += text[i] == ','
+
+
+def yaml_value(text):
+    text = text.strip()
+    if text[:1] not in ('{', '['):
+        return yaml_scalar(text)
+    value, end = yaml_flow(text, 0)
+    public.require(not text[end:].strip(), 'registry_format')
+    return value
+
+
+def yaml_block(lines, i, indent):
+    if lines[i][1].startswith('- '):
+        items = []
+        while i < len(lines) and lines[i][0] == indent and lines[i][1].startswith('- '):
+            items.append(yaml_value(lines[i][1][2:]))
+            i += 1
+        return items, i
+    mapping = {}
+    while i < len(lines) and lines[i][0] == indent:
+        key, colon, rest = lines[i][1].partition(':')
+        public.require(colon and re.fullmatch(r'[A-Za-z0-9_]+', key) and key not in mapping
+                       and rest[:1] in ('', ' '), 'registry_format')
+        i += 1
+        if rest.strip():
+            mapping[key] = yaml_value(rest)
+        elif i < len(lines) and (lines[i][0] > indent or
+                                 lines[i][0] == indent and lines[i][1].startswith('- ')):
+            mapping[key], i = yaml_block(lines, i, lines[i][0])
+        else:
+            mapping[key] = None
+    return mapping, i
+
+
+def registry_yaml(data):
+    """Read an index project file: block mappings and lists, one-line flow collections and
+    plain or simply quoted scalars. Anything else (anchors, block scalars, tabs) is refused."""
+    lines = []
+    for raw in data.decode('utf-8').splitlines():
+        public.require('\t' not in raw, 'registry_format')
+        quote, cut = None, len(raw)
+        for index, char in enumerate(raw):
+            if quote:
+                quote = None if char == quote else quote
+            elif char in '"\'' and (index == 0 or raw[index - 1] in ' :[{,'):
+                quote = char
+            elif char == '#' and (index == 0 or raw[index - 1] == ' '):
+                cut = index
+                break
+        line = raw[:cut].rstrip()
+        if line.strip() and line.strip() != '---':
+            lines.append((len(line) - len(line.lstrip(' ')), line.strip()))
+    try:
+        value, end = yaml_block(lines, 0, 0) if lines else ({}, 0)
+    except IndexError:
+        raise public.RecordError('registry_format') from None
+    public.require(end == len(lines) and type(value) is dict, 'registry_format')
+    return value
+
+
 def opening(project, pinned=None):
     registry_commit = head(REGISTRY)
-    registry = json.loads(remote_file(REGISTRY, f'projects/{project}.json', 'main'))
-    public.require(head(REGISTRY) == registry_commit, 'registry_changed')
+    # The index publishes projects/<id>.yaml; read it at the commit the round records.
+    registry = registry_yaml(remote_file(REGISTRY, f'projects/{project}.yaml', registry_commit))
     public.require(registry['id'] == project and registry['kind'] == 'contest'
                    and registry['state'] == 'open', 'registry_state')
     public.require(registry['test_set'] == {'size': 0, 'sha256': None}, 'registry_set')

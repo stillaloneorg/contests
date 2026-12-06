@@ -116,6 +116,16 @@ def board(rows, incumbent=None):
     return record
 
 
+def registry_yaml(registry):
+    """Render a project file as the index writes it: block mappings with one flow line."""
+    lines = [f'id: {registry["id"]}', f'kind: {registry["kind"]}', 'title: "Invented radio contest: #1"',
+             'holder: Invented source', 'language: en', 'translation: false', 'unit: program',
+             f'state: {registry["state"]}  # the opening gate', 'gate: { criteria: [], thresholds: {} }',
+             'test_set:', f'  sha256: {registry["test_set"]["sha256"] or "null"}',
+             f'  size: {registry["test_set"]["size"]}', 'kit:', f'  sha256: {registry["kit"]["sha256"]}']
+    return ('\n'.join(lines) + '\n').encode()
+
+
 def identity(record, pr):
     result = next(row for row in record['results'] if row['pr'] == pr)
     return {'kind': 'champion', 'pr': pr, 'revision': result['revision'],
@@ -783,7 +793,7 @@ class RoundCommands(unittest.TestCase):
         self.env = {'PATH': str(self.bin), 'ROUND_GH_DATA': str(self.gh_data),
                     'ROUND_GH_LOG': str(self.gh_log), 'TMPDIR': str(self.root),
                     'PYTHONDONTWRITEBYTECODE': '1', 'GH_PROMPT_DISABLED': '1'}
-        self.publish_file('projects/' + self.project + '.json', canonical(self.registry))
+        self.publish_file('projects/' + self.project + '.yaml', registry_yaml(self.registry), self.head)
         for path in (self.repo / 'kits/radio-m072').rglob('*'):
             if path.is_file():
                 self.publish_file(path.relative_to(self.repo).as_posix(), path.read_bytes(),
@@ -930,7 +940,7 @@ class RoundCommands(unittest.TestCase):
 
     def invoke(self, *args, success=True, network=False):
         """Run the actual CLI in an isolated checkout under the authorised root."""
-        self.publish_file('projects/' + self.project + '.json', canonical(self.registry))
+        self.publish_file('projects/' + self.project + '.yaml', registry_yaml(self.registry), self.head)
         put(self.gh_data, {'files': self.files, 'pulls': self.pulls, 'head': self.head})
         now = self.now
 
@@ -1102,6 +1112,31 @@ class RoundCommands(unittest.TestCase):
                 with self.subTest(command=command, state=state):
                     self.registry['state'] = state
                     self.invoke(command, self.project, success=False, network=True)
+
+    # mutation: read projects/<id>.json, or the registry's main instead of the pinned commit.
+    def test_registry_yaml_is_read_at_the_pinned_registry_commit(self):
+        """The project file is the index's YAML, read at the commit the round records."""
+        draft = dict(self.registry, state='draft')
+        self.publish_file('projects/' + self.project + '.yaml', registry_yaml(draft), 'main')
+        self.invoke('announce', self.project, network=True)
+        self.assertEqual(self.read_round()['registry_commit'], self.head)
+        calls = [json.loads(line) for line in self.gh_log.read_text().splitlines()]
+        reads = [call[1] for call in calls if call[0] == 'api' and '/contents/projects/' in call[1]]
+        self.assertEqual(reads, [f'repos/stillaloneorg/index/contents/projects/{self.project}.yaml?ref={self.head}'])
+
+    # mutation: accept YAML the reader does not understand instead of refusing it.
+    def test_registry_reader_refuses_yaml_outside_its_subset(self):
+        """Anchors, block scalars and tabs are refused rather than guessed."""
+        rounds = importlib.import_module('tools.rounds')
+        self.assertEqual(rounds.registry_yaml(registry_yaml(self.registry)), {
+            'id': self.project, 'kind': 'contest', 'title': 'Invented radio contest: #1',
+            'holder': 'Invented source', 'language': 'en', 'translation': False, 'unit': 'program',
+            'state': 'open', 'gate': {'criteria': [], 'thresholds': {}},
+            'test_set': {'sha256': None, 'size': 0}, 'kit': {'sha256': self.registry['kit']['sha256']}})
+        for text in (b'id: &a x\n', b'title: |\n  x\n', b'id: x\n\tkind: y\n', b'id: x\nid: y\n',
+                     b'gate: { criteria: [a, }\n', b'- x\n'):
+            with self.subTest(text=text), self.assertRaises(importlib.import_module('tools.public').RecordError):
+                rounds.registry_yaml(text)
 
     # mutation: compare the registry digest to a local unpinned MANIFEST only.
     def test_announce_and_open_check_the_manifest_at_the_pinned_commit(self):
