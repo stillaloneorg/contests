@@ -6,15 +6,15 @@ The fixture directory is a byte copy of the site's public fixtures. Deliberately
 private values are constructed only in the tests that prove their rejection.
 
 CLI assumptions, pending a more detailed transport contract: receipts contain
-project, round, observations, authors and pulls_seen_at (started_at/completed_at);
+project, round, window, observations and authors;
 observation columns follow design D-3. Projections use <pr>.json,
 incumbent.json and kit.json. An independent replay is recorded in the runbook's
 Records table with the kit and scorer commit, and the word agreed. These choices
 are confined to RoundCommands helpers. The counts-only realrun summary uses
 batch, program, source, candidates and run. No extra production API is assumed.
-The supplied contract does not specify the review-agent hand-off or the
-practice/realrun arguments; their execution is not guessed here. Help for those
-commands is checked offline, but that does not verify a scoring run.
+Review consumes Fred's row 31 review record and checks the fetched head bytes.
+Practice and realrun use prepared units; their manifests are checked by the
+launcher's own gates with container execution mocked. No sandbox is verified.
 """
 
 import base64
@@ -664,8 +664,14 @@ if args[:2] == ['pr', 'view']:
         stop()
     emit(data['pulls'][number])
     raise SystemExit(0)
+if args[:2] == ['api', 'user']:
+    emit({'id': 70001, 'login': 'fredestante', 'name': 'Invented Operator', 'email': None})
+    raise SystemExit(0)
 if not args or args[0] != 'api':
     stop()
+if '--input' in args:
+    with open(os.environ['ROUND_GH_LOG'], 'a', encoding='utf-8') as stream:
+        stream.write(json.dumps(['input', json.load(sys.stdin)]) + '\n')
 endpoint = next((a for a in args[1:] if a.startswith(('repos/', '/repos/'))), None)
 if endpoint is None:
     stop()
@@ -695,6 +701,8 @@ if len(parts) >= 5 and parts[3] == 'contents':
 elif len(parts) >= 4 and parts[3] in ('commits', 'branches'):
     emit({'sha': data['head'], 'commit': {'message': 'Invented commit\n'},
           'parents': [], 'files': []})
+elif len(parts) >= 5 and parts[3] == 'git' and parts[4] in ('blobs', 'trees', 'commits', 'refs'):
+    emit({'sha': data['head'], 'tree': {'sha': data['head']}})
 elif len(parts) >= 5 and parts[3:5] == ['git', 'ref']:
     emit({'object': {'sha': data['head']}})
 elif len(parts) == 4 and parts[3] == 'pulls':
@@ -839,17 +847,21 @@ class RoundCommands(unittest.TestCase):
         rev = rev or self.pulls[str(pr)]['head']['sha']
         return {'pr': pr, 'head': rev, 'base': self.head, 'state': state,
                 'closed_at': closed_at, 'project': self.project if eligible else None,
-                'kit': 'radio-m072' if eligible else None, 'observed_at': at}
+                'kit': 'radio-m072' if eligible else None,
+                'author_id': self.pulls[str(pr)]['user']['id'], 'observed_at': at}
 
-    def receipts(self, observations, *, started=None, completed=None, number=1):
-        """Single adapter for the receipt envelope not fixed in the supplied CLI."""
+    def receipts(self, observations, *, number=1):
+        """Use the exact envelope printed by the site's receipt exporter."""
         path = self.root / 'receipts.json'
+        previous = self.read_round(number - 1) if number > 1 else None
+        start = (int(REAL_DATETIME.fromisoformat(previous['close'].replace('Z', '+00:00'))
+                     .timestamp()) if previous else None)
         value = {'project': self.project, 'round': number,
-                 'pulls_seen_at': {'started_at': self.close if started is None else started,
-                                   'completed_at': self.close + 30 if completed is None else completed},
-                 'observations': observations,
-                 'authors': [{'author_id': pull['user']['id'], 'login': pull['user']['login'],
-                              'pr': pull['number']} for pull in self.pulls.values()]}
+                 'window': {'start': start, 'close': self.close},
+                 'observations': sorted(observations, key=lambda row: (row['observed_at'], row['pr'])),
+                 'authors': list({pull['user']['id']: {
+                     'author_id': pull['user']['id'], 'login': pull['user']['login']}
+                     for pull in self.pulls.values()}.values())}
         put(path, value)
         return path
 
@@ -1027,6 +1039,26 @@ class RoundCommands(unittest.TestCase):
         self.assertIsNone(record['close'])
         self.assertEqual(record['incumbent'], {'kind': 'kit'})
         self.assertEqual(record['kit_sha256'], self.registry['kit']['sha256'])
+
+    # mutation: write only local records or create an unsigned commit on main.
+    def test_mac_commands_propose_signed_records_without_merging(self):
+        """A Mac command proposes only its canonical record on a feature branch."""
+        self.invoke('announce', self.project, network=True)
+        calls = [json.loads(line) for line in self.gh_log.read_text().splitlines()]
+        payloads = [call[1] for call in calls if call[0] == 'input']
+        committed = next(p for p in payloads if 'message' in p)
+        self.assertIn('Signed-off-by: Invented Operator <70001+fredestante@users.noreply.github.com>',
+                      committed['message'])
+        self.assertEqual(committed['parents'], [self.head])
+        reference = next(p for p in payloads if 'ref' in p)
+        self.assertTrue(reference['ref'].startswith('refs/heads/feat/rounds-'))
+        tree = next(p for p in payloads if 'base_tree' in p)
+        self.assertEqual([item['path'] for item in tree['tree']],
+                         ['rounds/radio-fixture/round-001.json'])
+        created = next(call for call in calls if call[:2] == ['pr', 'create'])
+        self.assertEqual(created[created.index('--base') + 1], 'main')
+        self.assertFalse(any(call[:2] == ['pr', 'merge'] for call in calls))
+        self.assertEqual(self.git_calls, [])
 
     # mutation: omit the registry-state gate from either announce or open.
     def test_announce_and_open_require_an_open_registry_project(self):
@@ -1415,22 +1447,79 @@ class RoundCommands(unittest.TestCase):
         self.assertEqual(record['admitted_count'], 0)
         self.assertFalse(list(self.repo.rglob('set.json')))
 
-    # mutation: accept a pulls read that finished after close but began before it.
-    def test_freeze_requires_a_complete_read_started_at_or_after_close(self):
-        """A pre-close or incomplete pulls read cannot authorise a freeze."""
+    # mutation: freeze receipts exported for another project, round or window.
+    def test_freeze_binds_exported_project_round_and_window(self):
+        """The export must name this project, round and its exact half-open window."""
+        self.stage_round('empty', close='2026-11-29T23:59:00Z')
+        self.stage_round(number=2)
+        for path, value in ((('project',), 'another-project'), (('round',), 1),
+                            (('window', 'close'), self.close + 1),
+                            (('window', 'start'), None),
+                            (('window', 'start'), self.close - WEEK + 1)):
+            receipt = self.receipts([], number=2)
+            record = json.loads(receipt.read_bytes())
+            assign(record, path, value)
+            put(receipt, record)
+            self.invoke('freeze', self.project, 2, receipt, success=False, network=True)
+
+    # mutation: use the live PR author rather than the exported observation author.
+    def test_freeze_uses_exported_author_identity(self):
+        """Frozen authors come from the observation at receipt, without a live PR read."""
         self.stage_round()
-        for started, completed in ((self.close - 1, self.close + 20),
-                                    (self.close, None)):
-            path = self.receipts([], started=started)
-            data = json.loads(path.read_bytes())
-            data['pulls_seen_at']['completed_at'] = completed
-            put(path, data)
-            self.invoke('freeze', self.project, 1, path, success=False, network=True)
-        path = self.receipts([])
-        data = json.loads(path.read_bytes())
-        data['pulls_seen_at'] = None
-        put(path, data)
-        self.invoke('freeze', self.project, 1, path, success=False, network=True)
+        self.stage_entry(1)
+        observation = self.observation(1, self.close - 10)
+        self.pulls['1']['user']['id'] = 89999
+        record = self.freeze([observation])
+        self.assertEqual(record['received'][0]['author_id'], 80001)
+
+    # mutation: copy a review without checking its digest against the PR head bytes.
+    def test_review_checks_head_digest_and_keeps_practice_null(self):
+        """Review copies row 31 metadata only after verifying the fetched head."""
+        self.stage_round()
+        rev = self.stage_entry(7, reviewed=False)
+        review = {'entry_sha256': digest(b'# Invented program 7\n'),
+                  'verdict': 'approved', 'reason_code': 'none',
+                  'model': 'invented-reviewer', 'model_version': 'fixture-1',
+                  'checklist': '0' * 64}
+        path = self.root / 'review.json'
+        put(path, dict(review, entry_sha256='f' * 64))
+        self.invoke('review', self.project, 7, path, success=False, network=True)
+        put(path, review)
+        self.invoke('review', self.project, 7, path, network=True)
+        entry = json.loads((self.records / 'entries/7.json').read_bytes())
+        self.assertFalse(entry['project_entry'])
+        self.assertEqual(entry['revisions'], [{
+            'revision': rev, 'entry_sha256': review['entry_sha256'],
+            'review': {'verdict': 'approved', 'reason': 'none',
+                       'model': review['model'], 'model_version': review['model_version']},
+            'practice': None}])
+
+    # mutation: ignore project accounts, refused reason_code or --start-practice.
+    def test_review_marks_project_accounts_and_starts_only_approved_practice(self):
+        """Explicit practice starts as running; refused review keeps null practice."""
+        self.stage_round()
+        self.stage_entry(3, reviewed=False)
+        path = self.root / 'review.json'
+        review = {'entry_sha256': digest(b'# Invented program 3\n'),
+                  'verdict': 'approved', 'reason_code': 'none',
+                  'model': 'invented-reviewer', 'model_version': 'fixture-1',
+                  'checklist': '0' * 64}
+        put(path, review)
+        self.invoke('review', self.project, 3, path, '--start-practice', network=True)
+        entry_path = self.records / 'entries/3.json'
+        record = json.loads(entry_path.read_bytes())
+        self.assertTrue(record['project_entry'])
+        self.assertEqual(record['revisions'][0]['practice'],
+                         {'status': 'running', 'score': None, 'reason': None})
+        review.update(verdict='refused', reason_code='network')
+        put(path, review)
+        self.invoke('review', self.project, 3, path, '--start-practice',
+                    success=False, network=True)
+        self.invoke('review', self.project, 3, path, network=True)
+        row = json.loads(entry_path.read_bytes())['revisions'][0]
+        self.assertEqual(row['review']['reason'], 'network')
+        self.assertEqual(row['review']['verdict'], 'refused')
+        self.assertIsNone(row['practice'])
 
     # mutation: resume every paused round into scoring.
     def test_pause_resumes_the_phase_it_left_and_preserves_the_freeze(self):
@@ -1663,6 +1752,93 @@ class RoundCommands(unittest.TestCase):
         self.invoke('batch', self.project, path, network=True)
         public_path = self.records / 'checking/batch-001.json'
         self.assertEqual(public_path.read_bytes(), (FIXTURE / 'checking/batch-001.json').read_bytes())
+
+
+class ScoringCommands(unittest.TestCase):
+    """Offline packaging uses the launcher's actual importable gates."""
+
+    # mutation: write invented freeze/set fields that sealed/run.py cannot read.
+    def test_practice_and_realrun_write_accepted_gate_files(self):
+        """Both commands bind every packed byte, review, kit, image and scorer."""
+        from sealed import run
+        from tools import public, rounds
+        with tempfile.TemporaryDirectory(dir=ROOT / 'tests', prefix='.rounds-') as tmp:
+            root = Path(tmp)
+            kitdir = root / 'kit'
+            shutil.copytree(ROOT / 'kits/solar-m061', kitdir,
+                            ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+            from scorer import prepare
+            settings = json.loads((kitdir / 'kit.json').read_bytes())
+            settings['source'] = load('kits/radio-m072/kit.json')['source']
+            put(kitdir / 'kit.json', settings)
+            prepare.write_manifest(kitdir)
+            units = root / 'units/u01'
+            units.mkdir(parents=True)
+            (units / 'frame_000.jpg').write_bytes(b'invented frame bytes')
+            put(units / 'times.json', [0])
+            entry, review = root / 'detect.py', root / 'review.json'
+            entry.write_bytes(b'# Invented program\n')
+            put(review, {'entry_sha256': digest(entry.read_bytes()), 'verdict': 'approved',
+                         'reason_code': 'none', 'model': 'invented-reviewer',
+                         'model_version': 'fixture-1', 'checklist': '0' * 64})
+            key = root / 'key.json'
+            put(key, {'u01': {'frames': 1, 'planted': False, 'plants': [], 'overlay': []}})
+            program = root / 'program.json'
+            put(program, {'pr': 1, 'revision': revision(1),
+                          'entry_sha256': digest(entry.read_bytes())})
+            calls = []
+
+            def execute(args, record):
+                settings = json.loads((args.kit / 'kit.json').read_bytes())
+                record['kit'] = settings['kit']
+                record['limits'] = settings['limits']
+                data, reason = run.review_gate(args, record, settings)
+                self.assertIsNone(reason)
+                self.assertEqual(data, entry.read_bytes())
+                self.assertEqual(run.freeze_gate(args, record), [args.set / 'units/u01'])
+                frozen = json.loads((args.set / 'freeze.json').read_bytes())
+                manifest = json.loads((args.set / 'set.json').read_bytes())
+                self.assertEqual(set(frozen), {'kit', 'kit_sha256', 'entries', 'trusted_image',
+                                               'scorer_commit', 'time'})
+                self.assertEqual(set(manifest), {'files', 'freeze_sha256'})
+                before = (args.set / 'units/u01/frame_000.jpg').read_bytes()
+                (args.set / 'units/u01/frame_000.jpg').write_bytes(b'changed')
+                self.assertIsNone(run.freeze_gate(args, record))
+                (args.set / 'units/u01/frame_000.jpg').write_bytes(before)
+                args.results.mkdir()
+                public.write(args.results / 'u01.json', [], 'candidates')
+                record['image']['entry'] = 'sha256:' + '2' * 64
+                record.update(status='ran', reason=None)
+                calls.append(args)
+
+            for command in ('practice', 'realrun'):
+                runner, out = root / command, root / (command + '.json')
+                arguments = [command, '--kit', str(kitdir), '--entry', str(entry),
+                             '--review', str(review), '--units', str(root / 'units'),
+                             '--set', str(runner), '--trusted-image', 'sha256:' + '1' * 64,
+                             '--private-uuid', '0f5e8c2a-9d41-4b7e-a3c6-2d8f1e7b9a40',
+                             '--run-id', command, '--out', str(out)]
+                if command == 'practice':
+                    arguments += ['--key', str(key)]
+                else:
+                    arguments += ['--batch', '1', '--program', str(program)]
+                with mock.patch('scorer.prepare._current_commit', return_value='c' * 40), \
+                        mock.patch.object(run, '_current_commit', return_value='c' * 40), \
+                        mock.patch.object(run, 'execute', side_effect=execute), \
+                        mock.patch('subprocess.Popen', side_effect=AssertionError('Offline only')), \
+                        mock.patch.object(public, 'write', wraps=public.write) as writer:
+                    self.assertEqual(rounds.main(arguments), 0)
+                    paths = {Path(call.args[0]) for call in writer.call_args_list}
+                    self.assertIn(runner / 'freeze.json', paths)
+                    self.assertIn(runner / 'set.json', paths)
+                self.assertFalse((runner / 'key.json').exists())
+                self.assertEqual((runner / 'freeze.json').read_bytes(),
+                                 canonical(json.loads((runner / 'freeze.json').read_bytes())))
+                if command == 'realrun':
+                    summary = json.loads(out.read_bytes())
+                    self.assertEqual(set(summary), {'batch', 'program', 'source', 'candidates', 'run'})
+                    self.assertEqual(summary['candidates'], 0)
+            self.assertEqual(len(calls), 2)
 
 
 if __name__ == '__main__':

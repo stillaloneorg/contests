@@ -317,5 +317,5 @@ A second operator Fred authorises replays the record offline from the named comm
 
 The full staging records (results, measurements, probe outputs) stay on the drive. This runbook receives only the public subset of design D-13 and the pass or fail of each step, by pull request.
 
-| Run | Date | Kit SHA-256 | Set SHA-256 | Steps passed | Replay | Independent replay |
-| --- | --- | --- | --- | --- | --- | --- |
+| Run | Date | Kit SHA-256 | Scorer commit | Set SHA-256 | Steps passed | Replay | Independent replay |
+| --- | --- | --- | --- | --- | --- | --- | --- |
