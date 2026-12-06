@@ -227,6 +227,9 @@ def main():
         elif args.step == 'run':
             different = run(args.handoff.resolve(), args.results.resolve(), args.private_uuid)
         else:
+            if args.out is not None:
+                # An earlier attempt's agreement never outlives a later attempt on the same path.
+                args.out.unlink(missing_ok=True)
             different = score(json.loads(args.record.read_bytes()), args.drive.resolve(),
                               args.results.resolve())
     except PrepareError:

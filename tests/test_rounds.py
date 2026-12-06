@@ -2054,21 +2054,23 @@ class RoundCommands(unittest.TestCase):
 class ScoringCommands(unittest.TestCase):
     """Offline packaging uses the launcher's actual importable gates."""
 
-    # mutation: write an agreed outcome for a differing replay, or bind it to nothing.
+    # mutation: write an agreed outcome for a differing replay, bind it to nothing,
+    # or leave an earlier agreement in place when a later attempt differs.
     def test_replay_score_writes_an_outcome_bound_to_the_record_only_when_equal(self):
         """replay.py score --out records "agreed" with the record's digest, and nothing otherwise."""
         replay = importlib.import_module('scorer.replay')
         with tempfile.TemporaryDirectory() as tmp:
             record, out = Path(tmp) / 'record.json', Path(tmp) / 'replay.json'
             record.write_bytes(b'{"invented": 1}\n')
-            for different, written in (('score', False), (None, True)):
+            for different, written in (('score', False), (None, True), ('score', False)):
                 argv = ['replay.py', 'score', str(record), tmp, tmp, '--out', str(out)]
                 with mock.patch.object(replay, 'score', return_value=different), \
                         mock.patch.object(sys, 'argv', argv), mock.patch('sys.stdout', io.StringIO()):
                     replay.main()
                 self.assertEqual(out.exists(), written)
-            self.assertEqual(json.loads(out.read_bytes()),
-                             {'record_sha256': digest(record.read_bytes()), 'replay': 'agreed'})
+                if written:
+                    self.assertEqual(json.loads(out.read_bytes()),
+                                     {'record_sha256': digest(record.read_bytes()), 'replay': 'agreed'})
 
 
     # mutation: write invented freeze/set fields that sealed/run.py cannot read.
