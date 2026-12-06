@@ -60,4 +60,4 @@ Propose the change and obtain approval from @fredestante before implementation. 
 
 ## State
 
-Private. Nothing has been published. The contest scorer of row 31 (`add-contest-scorer`) is built; it has not yet run on the scoring machine, and its limits are provisional until the calibration of task 8.2. The round tools of row 32 (`add-contest-rounds`) are built; no round file exists yet, and the first public kit (`add-radio-pulses-kit`) is not built.
+Private. Nothing has been published. The contest scorer of row 31 (`add-contest-scorer`) is built; it was calibrated on the scoring machine (task 8.2) and its limits are frozen in `kits/solar-m061/kit.json`. The round tools of row 32 (`add-contest-rounds`) are built; no round file exists yet, and the first public kit (`add-radio-pulses-kit`) is not built.
