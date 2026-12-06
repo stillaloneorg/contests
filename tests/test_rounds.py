@@ -146,6 +146,26 @@ class PublicRecords(unittest.TestCase):
             self.public.check_entry(load(f'entries/{pr}.json'))
         self.public.check_batch(load('checking/batch-001.json'))
 
+    # mutation: keep wall_seconds as a limit reason or drop one of the scorer's invalid codes.
+    def test_shared_reason_fixture_matches_the_site(self):
+        """The site's import and these tools accept and refuse the same status and reason pairs."""
+        pairs = load('reasons.json')
+
+        def value(status, reason):
+            return {'status': status, 'reason': reason, 'score': 1.0 if status == 'scored' else None}
+        for status, reason in pairs['accepted']:
+            with self.subTest(status=status, reason=reason):
+                self.public.state(value(status, reason))
+                self.public.state(value(status, reason), practice=True)
+        for status, reason in pairs['practice_only']:
+            with self.subTest(status=status, reason=reason):
+                self.public.state(value(status, reason), practice=True)
+                self.refuses(self.public.state, value(status, reason))
+        for status, reason in pairs['refused']:
+            with self.subTest(status=status, reason=reason):
+                self.refuses(self.public.state, value(status, reason))
+                self.refuses(self.public.state, value(status, reason), True)
+
     # mutation: serialise insertion order or escape non-ASCII characters.
     def test_dumps_has_exact_canonical_bytes(self):
         """Records use UTF-8, sorted keys, two spaces and one final newline."""

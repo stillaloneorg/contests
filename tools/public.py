@@ -75,7 +75,7 @@ INVALID = set(('too_large not_utf8 not_json duplicate_key non_finite not_object 
 OPERATOR = set('changed_after_review not_approved not_frozen limit_unavailable private_mounted'.split())
 REVIEW = set('embedded_data obfuscation network file_access processes resources interface'.split())
 REASONS = {'invalid': INVALID, 'refused': OPERATOR, 'waiting': OPERATOR,
-           'timeout': {'wall_time'}, 'limit': set(LIMITS.split())}
+           'timeout': {'wall_time'}, 'limit': set(LIMITS.split()) - {'wall_seconds'}}
 PHASES = set('announced open preparing scoring paused scored empty'.split())
 OUTCOMES = set(('admitted withdrawn not_eligible refused changed_after_review not_reviewed '
                 'no_signoff duplicate').split())
