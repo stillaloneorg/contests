@@ -2121,6 +2121,20 @@ class ScoringCommands(unittest.TestCase):
                                      {'record_sha256': digest(record.read_bytes()), 'replay': 'agreed'})
 
 
+    # mutation: remove --out before checking that it is not the record itself.
+    def test_replay_score_refuses_an_out_that_is_the_record(self):
+        """replay.py score never deletes or overwrites the record it is asked to replay."""
+        replay = importlib.import_module('scorer.replay')
+        with tempfile.TemporaryDirectory() as tmp:
+            record = Path(tmp) / 'record.json'
+            record.write_bytes(b'{"invented": 1}\n')
+            alias = Path(tmp) / '.' / 'record.json'
+            argv = ['replay.py', 'score', str(record), tmp, tmp, '--out', str(alias)]
+            with mock.patch.object(replay, 'score', return_value=None), \
+                    mock.patch.object(sys, 'argv', argv), mock.patch('sys.stdout', io.StringIO()):
+                self.assertEqual(replay.main(), 1)
+            self.assertEqual(record.read_bytes(), b'{"invented": 1}\n')
+
     # mutation: write invented freeze/set fields that sealed/run.py cannot read.
     def test_practice_and_realrun_write_accepted_gate_files(self):
         """Both commands bind every packed byte, review, kit, image and scorer."""

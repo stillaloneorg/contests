@@ -228,6 +228,9 @@ def main():
             different = run(args.handoff.resolve(), args.results.resolve(), args.private_uuid)
         else:
             if args.out is not None:
+                # --out naming the record would delete the record it is asked to replay.
+                if args.out.resolve() == args.record.resolve():
+                    raise ValueError('out is the record')
                 # An earlier attempt's agreement never outlives a later attempt on the same path.
                 args.out.unlink(missing_ok=True)
             different = score(json.loads(args.record.read_bytes()), args.drive.resolve(),
