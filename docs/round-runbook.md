@@ -111,10 +111,10 @@ Pass: frozen evidence, pull requests and pending batches are unchanged by a paus
 A wrong publication is corrected by a new commit of the round file, never by rewriting history:
 
 ```sh
-python3 tools/rounds.py correct <project> <round> <projections dir>
+python3 tools/rounds.py correct <project> <round> <projections dir> --accepted <commit>
 ```
 
-Only the results, the incumbent and kit results and the standings change; `earlier` gains the replaced commit. The close, receipts, set and kit never change, and a champion change affects only the next round opened. Pass: the page shows "Corrected result" with a link to the earlier publication.
+`<commit>` is the commit in the contest page's "Published result" or "Corrected result" link: the version the site last accepted. The correction is built on that version, so a correction the site refused is replaced, never built on. Only the results, the incumbent and kit results and the standings change; `earlier` gains the replaced commit. The close, receipts, set and kit never change, and a champion change affects only the next round opened. Pass: the page shows "Corrected result" with a link to the earlier publication.
 
 ## Real-data batch (candidates for checking)
 
@@ -140,4 +140,4 @@ If the site's `contests` job fails with `contest_gap`, more than 250 first-paren
 npx wrangler d1 execute DB --env production --remote --command "UPDATE contest_cursor SET \"commit\" = '<sha>' WHERE id = 1"
 ```
 
-Records changed only in the skipped commits are not imported. List them with `git log --first-parent --name-only <old cursor>..<sha> -- rounds/`, and re-propose each one by its tool (for a round already published, `correct` with the same projections). Pass: the next minute's job succeeds and the page shows the current records.
+Records changed only in the skipped commits are not imported. List them with `git log --first-parent --name-only <old cursor>..<sha> -- rounds/`, and re-propose each one by its tool (for a round already published, `correct` with the same projections and the page's result commit). Pass: the next minute's job succeeds and the page shows the current records.

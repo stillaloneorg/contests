@@ -1864,7 +1864,7 @@ class RoundCommands(unittest.TestCase):
         old = self.stage_round('scored')
         corrected = copy.deepcopy(old)
         corrected['results'][0]['official']['measured']['wall_s_max'] = 0.6
-        self.invoke('correct', self.project, 1, self.projections(corrected), network=True)
+        self.invoke('correct', self.project, 1, self.projections(corrected), '--accepted', self.head, network=True)
         actual = self.read_round()
         corrected['earlier'] = [*old['earlier'], self.head]
         self.assertEqual(actual, corrected)
@@ -1873,17 +1873,27 @@ class RoundCommands(unittest.TestCase):
             self.assertEqual(actual[field], old[field])
         self.assertEqual(actual['earlier'][-1], self.head)
 
-    # mutation: append main's head instead of the commit that last changed the round file.
-    def test_correction_after_an_unrelated_merge_appends_the_round_files_commit(self):
-        """earlier names the first-parent commit that last changed the round, as the site requires."""
-        old = self.stage_round('scored')
-        changed = copy.deepcopy(old)
-        changed['results'][0]['official']['measured']['wall_s_max'] = 0.6
-        replaced = '9' * 40
-        self.commits[self.head] = {'parents': [replaced, 'e' * 40], 'files': ['README.md']}
-        self.commits[replaced] = {'parents': ['8' * 40], 'files': [f'rounds/{self.project}/round-001.json']}
-        self.invoke('correct', self.project, 1, self.projections(changed), network=True)
-        self.assertEqual(self.read_round()['earlier'], [*old['earlier'], replaced])
+    # mutation: build the correction from the local round file (a refused B) instead of the accepted commit's.
+    def test_correction_after_a_refused_one_builds_on_the_accepted_round(self):
+        """Accepted A, refused B, then C: C corrects A's record and earlier ends with A's commit."""
+        accepted, accepted_commit = self.stage_round('scored'), self.head
+        refused = copy.deepcopy(accepted)
+        refused['results'][0]['official']['measured']['wall_s_max'] = 0.9
+        refused['earlier'] = [*accepted['earlier'], accepted_commit]
+        self.head = '7' * 40
+        self.commits[self.head] = {'parents': [accepted_commit, 'e' * 40]}
+        self.save_round(refused)
+        corrected = copy.deepcopy(accepted)
+        corrected['results'][0]['official']['measured']['wall_s_max'] = 0.6
+        self.invoke('correct', self.project, 1, self.projections(corrected),
+                    '--accepted', accepted_commit, network=True)
+        corrected['earlier'] = [*accepted['earlier'], accepted_commit]
+        self.assertEqual(self.read_round(), corrected)
+        # A commit off main's first-parent line is never taken as the accepted publication.
+        self.save_round(accepted)
+        self.publish_file(self.round_path().relative_to(self.repo).as_posix(), canonical(accepted), 'e' * 40)
+        self.invoke('correct', self.project, 1, self.projections(corrected),
+                    '--accepted', 'e' * 40, success=False, network=True)
 
     # mutation: let a correction replace all results with a different common set.
     def test_correction_cannot_replace_the_set_kit_or_scorer(self):
@@ -1896,7 +1906,7 @@ class RoundCommands(unittest.TestCase):
                 for row in changed['results']:
                     row['official'][field] = value
                 changed['incumbent_result'][field] = value
-                self.invoke('correct', self.project, 1, self.projections(changed),
+                self.invoke('correct', self.project, 1, self.projections(changed), '--accepted', self.head,
                             success=False, network=True)
 
     # mutation: erase earlier publication commits on each correction.
@@ -1905,7 +1915,7 @@ class RoundCommands(unittest.TestCase):
         old = self.stage_round('corrected')
         changed = copy.deepcopy(old)
         changed['results'][0]['official']['measured']['wall_s_max'] = 0.7
-        self.invoke('correct', self.project, 1, self.projections(changed), network=True)
+        self.invoke('correct', self.project, 1, self.projections(changed), '--accepted', self.head, network=True)
         self.assertEqual(self.read_round()['earlier'], [*old['earlier'], self.head])
 
     # mutation: reject corrections to incumbent_result or the separate kit_result.
@@ -1920,7 +1930,7 @@ class RoundCommands(unittest.TestCase):
         changed = copy.deepcopy(old)
         changed['incumbent_result']['measured']['wall_s_max'] = 0.7
         changed['kit_result']['measured']['wall_s_max'] = 0.8
-        self.invoke('correct', self.project, 2, self.projections(changed), network=True)
+        self.invoke('correct', self.project, 2, self.projections(changed), '--accepted', self.head, network=True)
         actual = self.read_round(2)
         self.assertEqual(actual['incumbent_result'], changed['incumbent_result'])
         self.assertEqual(actual['kit_result'], changed['kit_result'])
@@ -1939,7 +1949,7 @@ class RoundCommands(unittest.TestCase):
         changed['results'][1]['official']['score'] = 4
         changed['results'][1]['official'].update(recovered=4, candidates=0,
                                                bins=copy.deepcopy(official()['bins']))
-        self.invoke('correct', self.project, 1, self.projections(changed), network=True)
+        self.invoke('correct', self.project, 1, self.projections(changed), '--accepted', self.head, network=True)
         champion = self.read_round()['standings']['champion']
         self.assertEqual(champion['pr'], 2)
         self.assertEqual(self.round_path(2).read_bytes(), pinned_bytes)
@@ -1953,10 +1963,10 @@ class RoundCommands(unittest.TestCase):
         """Corrections apply only to scored rounds with agreed replacement projections."""
         projections = self.projections(load('rounds/scored.json'))
         self.stage_round('scoring')
-        self.invoke('correct', self.project, 1, projections, success=False, network=True)
+        self.invoke('correct', self.project, 1, projections, '--accepted', self.head, success=False, network=True)
         self.stage_round('scored')
         projections = self.projections(load('rounds/scored.json'), replay='did_not_agree')
-        self.invoke('correct', self.project, 1, projections, success=False, network=True)
+        self.invoke('correct', self.project, 1, projections, '--accepted', self.head, success=False, network=True)
 
     # mutation: let project contact GitHub or serialise a private provenance field.
     def test_project_cli_runs_offline_and_writes_only_the_public_subset(self):

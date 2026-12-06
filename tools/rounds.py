@@ -144,21 +144,6 @@ def on_main(commit, limit=1000):
     raise public.RecordError('scorer_commit')
 
 
-def round_commit(path, limit=1000):
-    """The first-parent commit on main that last changed the round file, as the site imported it."""
-    name = path.relative_to(Path.cwd()).as_posix()
-    current = head()
-    for _ in range(limit):
-        parents = gh(f'repos/{CONTESTS}/commits/{current}')['parents']
-        if not parents:
-            break
-        files = gh(f'repos/{CONTESTS}/compare/{parents[0]["sha"]}...{current}')['files']
-        if any(f['filename'] == name for f in files):
-            return current
-        current = parents[0]['sha']
-    raise public.RecordError('round_commit')
-
-
 def yaml_scalar(text):
     text = text.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in '"\'':
@@ -508,8 +493,14 @@ def phase(args):
 
 def publish(args):
     path = round_path(args.project, args.round)
-    before = read(path)
     correction = args.command == 'correct'
+    if correction:
+        # Build on the version the site accepted (the page's result link), never on a refused one left on main.
+        public.commit(args.accepted)
+        on_main(args.accepted)
+        before = json.loads(remote_file(CONTESTS, path.relative_to(Path.cwd()).as_posix(), args.accepted))
+    else:
+        before = read(path)
     public.require(before['phase'] == ('scored' if correction else 'scoring'), 'phase')
     record = copy.deepcopy(before)
     kit = kit_settings(record)
@@ -549,7 +540,7 @@ def publish(args):
         new_results = [r['official'] for r in results]
         new_results += [record[k] for k in ('incumbent_result', 'kit_result') if record[k] is not None]
         public.require({r['set_sha256'] for r in new_results} == frozen_set, 'set_identity')
-        record['earlier'] = [*before['earlier'], round_commit(path)]
+        record['earlier'] = [*before['earlier'], args.accepted]
     record['phase'] = 'scored'
     record['standings'] = public.standings(record)
     if not correction:
@@ -676,6 +667,9 @@ def main(argv=None):
         published.add_argument('project')
         published.add_argument('round', type=int)
         published.add_argument('projections', type=Path)
+        if name == 'correct':
+            published.add_argument('--accepted', required=True,
+                                   help="the commit of the site's last accepted version (its result link)")
     delivered = commands.add_parser('batch')
     delivered.add_argument('project')
     delivered.add_argument('summary', type=Path)
