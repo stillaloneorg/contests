@@ -210,6 +210,18 @@ def review(args):
     metadata['reason'] = reviewed['reason_code']
     public.check_review(metadata)
     public.require(not args.start_practice or metadata['verdict'] == 'approved', 'not_approved')
+    if args.practice_result is not None:
+        entry, row = revision_record(args.project, args.pr, revision)
+        public.require(row is not None and row['review']['verdict'] == 'approved'
+                       and metadata['verdict'] == 'approved', 'not_approved')
+        result = read(args.practice_result)
+        public.check_official(result, kit_settings(record))
+        public.require(result['kit'] == record['kit']
+                       and result['kit_sha256'] == record['kit_sha256'], 'kit_identity')
+        public.require(result['entry_sha256'] == row['entry_sha256'] == reviewed['entry_sha256'],
+                       'entry_identity')
+        row['practice'] = {key: result[key] for key in ('status', 'score', 'reason')}
+        return public.write(folder(args.project) / f'entries/{args.pr}.json', entry, 'entry')
     accounts = read(Path.cwd() / 'rounds/project-accounts.json')
     public.require(type(accounts) is list, 'project_accounts')
     for account in accounts:
@@ -515,7 +527,9 @@ def main(argv=None):
     reviewed.add_argument('project')
     reviewed.add_argument('pr', type=int)
     reviewed.add_argument('review', type=Path)
-    reviewed.add_argument('--start-practice', action='store_true')
+    practice = reviewed.add_mutually_exclusive_group()
+    practice.add_argument('--start-practice', action='store_true')
+    practice.add_argument('--practice-result', type=Path)
     frozen = commands.add_parser('freeze')
     frozen.add_argument('project')
     frozen.add_argument('round', type=int)

@@ -1029,6 +1029,20 @@ class RoundCommands(unittest.TestCase):
         return {'batch': 1, **{field: batch[field]
                               for field in ('program', 'source', 'candidates', 'run')}}
 
+    def practice_files(self, pr=7):
+        """Prepare a row 31 review and public projection for the default program."""
+        review = {'entry_sha256': digest(f'# Invented program {pr}\n'.encode()),
+                  'verdict': 'approved', 'reason_code': 'none',
+                  'model': 'invented-reviewer', 'model_version': 'fixture-1',
+                  'checklist': '0' * 64}
+        result = official()
+        result.update(entry_sha256=review['entry_sha256'], kit='radio-m072',
+                      kit_sha256=self.read_round()['kit_sha256'])
+        review_path, result_path = self.root / 'review.json', self.root / 'projection.json'
+        put(review_path, review)
+        put(result_path, result)
+        return review_path, result_path
+
     # mutation: set a close when announcing round one.
     def test_announce_writes_no_close(self):
         """Announcement creates round one without a date or a timed opening."""
@@ -1520,6 +1534,117 @@ class RoundCommands(unittest.TestCase):
         self.assertEqual(row['review']['reason'], 'network')
         self.assertEqual(row['review']['verdict'], 'refused')
         self.assertIsNone(row['practice'])
+
+    # mutation: replace all revisions, or bypass public.write and the signed proposal.
+    def test_review_records_practice_for_one_revision_only(self):
+        """A practice projection updates only the approved head's practice fields."""
+        self.stage_round()
+        self.stage_entry(7, rev=revision(70), data=b'# Earlier program\n')
+        self.stage_entry(7)
+        path = self.records / 'entries/7.json'
+        expected = json.loads(path.read_bytes())
+        review, result = self.practice_files()
+        projection = json.loads(result.read_bytes())
+        expected['revisions'][1]['practice'] = {
+            key: projection[key] for key in ('status', 'score', 'reason')}
+        self.invoke('review', self.project, 7, review, '--practice-result', result, network=True)
+        self.assertEqual(json.loads(path.read_bytes()), expected)
+        self.assertIn(path.resolve(), self.written_paths)
+        calls = [json.loads(line) for line in self.gh_log.read_text().splitlines()]
+        payloads = [call[1] for call in calls if call[0] == 'input']
+        committed = next(p for p in payloads if 'message' in p)
+        self.assertIn('Signed-off-by: Invented Operator <70001+fredestante@users.noreply.github.com>',
+                      committed['message'])
+        self.assertEqual(committed['parents'], [self.head])
+        tree = next(p for p in payloads if 'base_tree' in p)
+        self.assertEqual([item['path'] for item in tree['tree']],
+                         ['rounds/radio-fixture/entries/7.json'])
+        self.assertTrue(next(p for p in payloads if 'ref' in p)['ref'].startswith('refs/heads/feat/'))
+        self.assertTrue(any(call[:2] == ['pr', 'create'] for call in calls))
+        self.assertFalse(any(call[:2] == ['pr', 'merge'] for call in calls))
+        self.assertEqual(self.git_calls, [])
+
+    # mutation: trust a projection for another revision of the same pull request.
+    def test_review_refuses_practice_for_another_revision(self):
+        """The projection's byte hash must match the reviewed head and stored row."""
+        self.stage_round()
+        self.stage_entry(7, rev=revision(70), data=b'# Earlier program\n')
+        self.stage_entry(7)
+        review, result = self.practice_files()
+        projection = json.loads(result.read_bytes())
+        projection['entry_sha256'] = digest(b'# Earlier program\n')
+        put(result, projection)
+        output = self.invoke('review', self.project, 7, review, '--practice-result', result,
+                             success=False, network=True)
+        self.assertEqual(output, 'refused: entry_identity\n')
+        self.assertEqual(self.writes, [])
+
+    # mutation: let a supplied approval create or override the stored review.
+    def test_review_practice_requires_a_recorded_approved_revision(self):
+        """Missing entries, missing revisions and refused reviews cannot gain practice."""
+        self.stage_round()
+        for pr, options in ((7, {'reviewed': False}), (8, {'rev': revision(80)}),
+                            (9, {'approved': False})):
+            with self.subTest(pr=pr):
+                self.stage_entry(pr, **options)
+                if pr == 8:
+                    self.stage_entry(pr, reviewed=False)
+                review, result = self.practice_files(pr)
+                output = self.invoke('review', self.project, pr, review, '--practice-result', result,
+                                     success=False, network=True)
+                self.assertEqual(output, 'refused: not_approved\n')
+        self.assertEqual(self.writes, [])
+
+    # mutation: copy status/score/reason without validating the closed projection and kit.
+    def test_review_practice_validates_projection_and_kit(self):
+        """Private fields, invalid states, wrong kits and absent bindings are refused."""
+        self.stage_round()
+        self.stage_entry(7)
+        review, result = self.practice_files()
+        valid = json.loads(result.read_bytes())
+        for field, value, code in (('run_at', '2026-12-01T00:00:00Z', 'fields'),
+                                   ('status', 'invented', 'status'),
+                                   ('bins', {'invented': '1/1'}, 'bins'),
+                                   ('kit', 'another-kit', 'kit_identity'),
+                                   ('kit_sha256', 'f' * 64, 'kit_identity')):
+            with self.subTest(field=field):
+                put(result, dict(valid, **{field: value}))
+                output = self.invoke('review', self.project, 7, review, '--practice-result', result,
+                                     success=False, network=True)
+                self.assertEqual(output, f'refused: {code}\n')
+        projection = failed()
+        projection['entry_sha256'] = None
+        put(result, projection)
+        output = self.invoke('review', self.project, 7, review, '--practice-result', result,
+                             success=False, network=True)
+        self.assertEqual(output, 'refused: entry_identity\n')
+        self.assertEqual(self.writes, [])
+
+    # mutation: discard or reinterpret entry_bytes when recording a projected failure.
+    def test_review_records_projected_entry_too_large_as_limit(self):
+        """The offline entry_too_large projection reaches the entry as limit/entry_bytes."""
+        self.stage_round()
+        self.stage_entry(7)
+        review, result = self.practice_files()
+        private = private_failure('refused', {'code': 'entry_too_large', 'unit': None, 'path': None})
+        private['entry_sha256'] = json.loads(review.read_bytes())['entry_sha256']
+        source = self.root / 'result.v1.json'
+        put(source, private)
+        self.invoke('project', source, result)
+        self.invoke('review', self.project, 7, review, '--practice-result', result, network=True)
+        entry = json.loads((self.records / 'entries/7.json').read_bytes())
+        self.assertEqual(entry['revisions'][0]['practice'],
+                         {'status': 'limit', 'score': None, 'reason': 'entry_bytes'})
+
+    # mutation: accept a result and a practice start in the same invocation.
+    def test_review_practice_result_and_start_are_mutually_exclusive(self):
+        """Conflicting practice options fail before any public write or GitHub request."""
+        output = self.invoke('review', self.project, 7, self.root / 'review.json',
+                             '--start-practice', '--practice-result', self.root / 'projection.json',
+                             success=False)
+        self.assertIn('not allowed with argument', output)
+        self.assertEqual(self.writes, [])
+        self.assertEqual(self.command_calls, [])
 
     # mutation: resume every paused round into scoring.
     def test_pause_resumes_the_phase_it_left_and_preserves_the_freeze(self):
