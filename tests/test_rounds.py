@@ -1970,6 +1970,24 @@ class RoundCommands(unittest.TestCase):
         self.assertIn(destination.resolve(), self.written_paths)
         self.assertFalse(self.gh_log.exists())
 
+    # mutation: write the projection unchecked when the local kit is missing or differs.
+    def test_project_cli_requires_the_pinned_kit_locally(self):
+        """The projection checks its bins against the kit the result names, never skips it."""
+        result = official()
+        result.pop('replay')
+        result.update(schema='result.v1', candidates_sha256='f' * 64,
+                      run_at='2026-12-01T00:00:00Z')
+        result['review']['record_sha256'] = 'e' * 64
+        result['bootstrap'].update(champion='d' * 64, resamples=10000, seed=731)
+        for name, changes in (('missing kit', {'kit': 'radio-absent'}),
+                              ('other manifest', {'kit_sha256': 'a' * 64})):
+            with self.subTest(name):
+                source, destination = self.root / 'result.v1.json', self.root / 'official.json'
+                put(source, {**result, **changes})
+                output = self.invoke('project', source, destination, success=False)
+                self.assertIn('kit_identity', output)
+                self.assertFalse(destination.exists())
+
     # mutation: pass entry_too_large straight through the projection command.
     def test_project_cli_maps_oversized_entries_offline(self):
         """The CLI exports an oversized entry as the public entry byte limit."""

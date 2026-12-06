@@ -89,7 +89,7 @@ A changed head needs a new review: the row shows "Revision changed" until step 2
    python3 tools/rounds.py project <record.json> <projections dir>/<name>.json --replay <dir>/replay-<name>.json
    ```
 
-   Without `--replay` the projection says `pending`, and an outcome for another record is refused. Pass: every admitted entry has a projection and each says `agreed`.
+   Without `--replay` the projection says `pending`, and an outcome for another record is refused. The clone needs the pinned kit: a result whose `kits/<kit>/MANIFEST` is missing or has another digest is refused with `kit_identity`. Pass: every admitted entry has a projection and each says `agreed`.
 4. Publish on the Mac:
 
    ```sh

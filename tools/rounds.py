@@ -715,8 +715,14 @@ def main(argv=None):
                                and outcome['replay'] == 'agreed', 'replay')
                 replay = 'agreed'
             result = public.project(read(args.result), replay)
-            kit_path = Path.cwd() / 'kits' / (result['kit'] or '') / 'kit.json'
-            public.write(args.out, result, 'official', read(kit_path) if kit_path.is_file() else None)
+            kit = None
+            if result['kit'] is not None:
+                # The bins are checked against the pinned kit the result names, never skipped.
+                manifest = Path.cwd() / 'kits' / result['kit'] / 'MANIFEST'
+                public.require(manifest.is_file() and sha(manifest.read_bytes()) == result['kit_sha256'],
+                               'kit_identity')
+                kit = read(manifest.parent / 'kit.json')
+            public.write(args.out, result, 'official', kit)
         else:
             changed = {'review': review, 'freeze': freeze, 'phase': phase, 'publish': publish,
                        'correct': publish, 'batch': batch}[args.command](args)
