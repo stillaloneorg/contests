@@ -427,6 +427,20 @@ class PublicRecords(unittest.TestCase):
                 round_record['results'][0]['official'] = record
                 self.refuses(self.public.check_round, round_record, self.kit)
 
+    # mutation: refuse only a whole u-number again, or drop the site's character set.
+    def test_review_metadata_follows_the_sites_check(self):
+        """Model names pass here exactly when the site's metadata check passes them."""
+        accepted = ('invented-reviewer', 'gpt-6.2-astra', 'Model (beta)+1', 'menu2', 'x' * 120)
+        refused = ('u01', 'U7', 'model u1', 'gpt-u12', 'u3.1', 'a/b', ' leading', '-dash', 'x' * 121, '')
+        for value in accepted + refused:
+            with self.subTest(value=value):
+                record = official()
+                record['review']['model'] = value
+                if value in accepted:
+                    self.public.check_official(record, self.kit)
+                else:
+                    self.refuses(self.public.check_official, record, self.kit)
+
     # mutation: project by copying result.v1 rather than selecting public fields.
     def test_project_drops_all_row31_private_fields_without_mutating_input(self):
         """Projection keeps exactly the public subset and leaves its input intact."""

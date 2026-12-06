@@ -103,7 +103,10 @@ def check_review(value, official=False):
     text(value['model'])
     text(value['model_version'])
     for name in ('model', 'model_version'):
-        require(re.fullmatch(r'u[0-9]{2,}', value[name]) is None, 'private_metadata')
+        # The site's metadata check (src/contests/validate.ts), so a refusal happens before Git.
+        require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,119}', value[name]) is not None
+                and re.search(r'(?:^|[^a-z0-9])u[0-9]+(?:$|[^a-z0-9])', value[name], re.I) is None,
+                'private_metadata')
     if not official:
         require(value['verdict'] in ('approved', 'refused'), 'verdict')
         require(value['reason'] == 'none' if value['verdict'] == 'approved' else
