@@ -218,6 +218,7 @@ def main():
     scored = steps.add_parser('score', help='operator, drive mounted')
     for name in ('record', 'drive', 'results'):
         scored.add_argument(name, type=Path)
+    scored.add_argument('--out', type=Path, help='on "equal", write the agreed outcome bound to the record')
     args = parser.parse_args()
     try:
         if args.step == 'stage':
@@ -226,6 +227,12 @@ def main():
         elif args.step == 'run':
             different = run(args.handoff.resolve(), args.results.resolve(), args.private_uuid)
         else:
+            if args.out is not None:
+                # --out naming the record would delete the record it is asked to replay.
+                if args.out.resolve() == args.record.resolve():
+                    raise ValueError('out is the record')
+                # An earlier attempt's agreement never outlives a later attempt on the same path.
+                args.out.unlink(missing_ok=True)
             different = score(json.loads(args.record.read_bytes()), args.drive.resolve(),
                               args.results.resolve())
     except PrepareError:
@@ -235,6 +242,10 @@ def main():
         different = 'inputs'
     if args.step == 'score':
         print('differs: ' + different if different else 'equal')
+        if not different and args.out is not None:
+            # rounds.py project --replay reads this; the digest binds it to this one record.
+            args.out.write_text(json.dumps({'record_sha256': sha(args.record), 'replay': 'agreed'},
+                                           sort_keys=True, indent=2) + '\n', encoding='utf-8')
     elif different:
         print('refused: ' + different)
     else:

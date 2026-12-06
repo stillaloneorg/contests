@@ -194,7 +194,7 @@ Freeze, on PASS: one pull request that changes only these files:
 
 Its description records the new `kit.sha256` (the value that command prints) and the per-day figures. Merge it before the draw. Bring the merged commit to both clones by a new bundle, as in step 4, with `git fetch /srv/sa/contests.bundle` and `git checkout <named commit>`. The trusted image stays as built.
 
-Record of the freeze (2026-12-05, scorer commit 689b077, record `cal20261205T175430Z`): PASS, five days of 50 frames, all `ran`; slowest day 77.0 s, peak memory 745,029,632 bytes, result 1,389 bytes, log 261 bytes, 2 tasks. Frozen: `tasks` 4 and `log_bytes` 522 as printed; `cpus`, `wall_seconds`, `scratch_bytes` and `entry_bytes` unchanged. Two printed values were overruled by Fred (P293). `result_bytes` stays at 1 MiB, not 2,778 bytes: the incumbent can exceed that on a planted day of 110 frames. `memory` stays at 3 GiB, not 1,490,059,264 bytes: 745 MB at 50 frames projects linearly to about 1.64 GB at 110 frames, above twice the peak; 3 GiB is under `MemAvailable` (5,165,191,168 bytes) less 1.5 GiB. New `kit.sha256`: `e304619fe08e9758166978663bc21ad56879e053a465419a8fd63261f2113906`.
+Record of the freeze (2026-12-05, scorer commit 689b077, record `cal20261205T175430Z`): PASS, five days of 50 frames, all `ran`; slowest day 77.0 s, peak memory 745,029,632 bytes, result 1,389 bytes, log 261 bytes, 2 tasks. Frozen: `tasks` 4 and `log_bytes` 522 as printed; `cpus`, `wall_seconds`, `scratch_bytes` and `entry_bytes` unchanged. Two printed values were overruled by Fred (P293). `result_bytes` stays at 1 MiB, not 2,778 bytes: the incumbent can exceed that on a planted day of 110 frames. `memory` stays at 3 GiB, not 1,490,059,264 bytes: 745 MB at 50 frames projects linearly to about 1.64 GB at 110 frames, above twice the peak; 3 GiB is under `MemAvailable` (5,165,191,168 bytes) less 1.5 GiB. New `kit.sha256`: `e304619fe08e9758166978663bc21ad56879e053a465419a8fd63261f2113906`. PR 7 then changed `RULES.md` (what the log cap counts), not the limits; current `kit.sha256`: `4724985ed78ea178b7f6bb8bb606df99f7fc0301cb3f4d0397f05d5b22b1e89a`.
 
 ## 7. Prepare, run, score
 
@@ -292,10 +292,10 @@ Plug the drive in, then score and compare, as `operator` in `~/contests`:
 SET=set-01
 D=/run/media/operator/PRIVATE/$SET
 udisksctl mount -b /dev/disk/by-label/PRIVATE
-~/sa-venv/bin/python scorer/replay.py score $D/record.json $D /srv/sa/replay-results
+~/sa-venv/bin/python scorer/replay.py score $D/record.json $D /srv/sa/replay-results --out $D/replay.json
 ```
 
-Pass: `score` prints `equal`. It runs no container: it checks the clean clone at `scorer_commit`, `kit.sha256`, the entry and review digests, `set.sha256`, the key against `set.json` and both image archives' ids against the record, then re-scores the stored output and compares all fields except `measured` and `run_at`. Entry image builds fix their creation timestamp and copied source metadata to zero so the rebuilt image id can be compared.
+Pass: `score` prints `equal` and writes `$D/replay.json`, the agreed outcome bound to the record's digest that `tools/rounds.py project --replay` reads (nothing is written otherwise). It runs no container: it checks the clean clone at `scorer_commit`, `kit.sha256`, the entry and review digests, `set.sha256`, the key against `set.json` and both image archives' ids against the record, then re-scores the stored output and compares all fields except `measured` and `run_at`. Entry image builds fix their creation timestamp and copied source metadata to zero so the rebuilt image id can be compared.
 
 Clean the replay up, as `runner`, then as `operator`, then unmount and unplug the drive:
 
@@ -317,5 +317,5 @@ A second operator Fred authorises replays the record offline from the named comm
 
 The full staging records (results, measurements, probe outputs) stay on the drive. This runbook receives only the public subset of design D-13 and the pass or fail of each step, by pull request.
 
-| Run | Date | Kit SHA-256 | Set SHA-256 | Steps passed | Replay | Independent replay |
-| --- | --- | --- | --- | --- | --- | --- |
+| Run | Date | Kit SHA-256 | Scorer commit | Set SHA-256 | Steps passed | Replay | Independent replay |
+| --- | --- | --- | --- | --- | --- | --- | --- |
