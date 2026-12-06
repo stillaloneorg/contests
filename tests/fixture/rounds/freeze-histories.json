@@ -8,6 +8,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": null,
           "head": "1111111111111111111111111111111111111111",
+          "id": 1,
           "kit": "radio-m072",
           "observed_at": 1796600940,
           "pr": 1,
@@ -19,6 +20,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": null,
           "head": "2222222222222222222222222222222222222222",
+          "id": 2,
           "kit": null,
           "observed_at": 1796601240,
           "pr": 1,
@@ -45,6 +47,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": null,
           "head": "1111111111111111111111111111111111111111",
+          "id": 1,
           "kit": null,
           "observed_at": 1796600940,
           "pr": 2,
@@ -56,6 +59,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": null,
           "head": "1111111111111111111111111111111111111111",
+          "id": 2,
           "kit": "radio-m072",
           "observed_at": 1796601240,
           "pr": 2,
@@ -82,6 +86,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": null,
           "head": "1111111111111111111111111111111111111111",
+          "id": 1,
           "kit": "radio-m072",
           "observed_at": 1796600940,
           "pr": 3,
@@ -93,6 +98,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": 1796601240,
           "head": "1111111111111111111111111111111111111111",
+          "id": 2,
           "kit": "radio-m072",
           "observed_at": 1796601240,
           "pr": 3,
@@ -104,6 +110,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": null,
           "head": "1111111111111111111111111111111111111111",
+          "id": 3,
           "kit": "radio-m072",
           "observed_at": 1796601240,
           "pr": 3,
@@ -130,6 +137,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": null,
           "head": "1111111111111111111111111111111111111111",
+          "id": 1,
           "kit": "radio-m072",
           "observed_at": 1796600940,
           "pr": 4,
@@ -141,6 +149,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": 1796601240,
           "head": "1111111111111111111111111111111111111111",
+          "id": 2,
           "kit": "radio-m072",
           "observed_at": 1796601240,
           "pr": 4,
@@ -167,6 +176,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": null,
           "head": "1111111111111111111111111111111111111111",
+          "id": 1,
           "kit": "radio-m072",
           "observed_at": 1796600940,
           "pr": 5,
@@ -178,6 +188,7 @@
           "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "closed_at": null,
           "head": "2222222222222222222222222222222222222222",
+          "id": 2,
           "kit": "radio-m072",
           "observed_at": 1796601240,
           "pr": 5,
@@ -193,6 +204,57 @@
           "project_entry": false,
           "received_at": 1796601240,
           "revision": "2222222222222222222222222222222222222222"
+        }
+      ]
+    },
+    {
+      "name": "A close saved after a reopen withdraws the entry, whatever its observation time",
+      "observations": [
+        {
+          "author_id": 80006,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "6666666666666666666666666666666666666666",
+          "id": 1,
+          "kit": "radio-m072",
+          "observed_at": 1796600940,
+          "pr": 6,
+          "project": "radio-fixture",
+          "state": "open"
+        },
+        {
+          "author_id": 80006,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": 1796601180,
+          "head": "6666666666666666666666666666666666666666",
+          "id": 3,
+          "kit": "radio-m072",
+          "observed_at": 1796601240,
+          "pr": 6,
+          "project": "radio-fixture",
+          "state": "closed"
+        },
+        {
+          "author_id": 80006,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "6666666666666666666666666666666666666666",
+          "id": 2,
+          "kit": "radio-m072",
+          "observed_at": 1796601300,
+          "pr": 6,
+          "project": "radio-fixture",
+          "state": "open"
+        }
+      ],
+      "received": [
+        {
+          "author_id": 80006,
+          "outcome": "withdrawn",
+          "pr": 6,
+          "project_entry": false,
+          "received_at": 1796600940,
+          "revision": "6666666666666666666666666666666666666666"
         }
       ]
     }

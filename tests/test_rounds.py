@@ -911,7 +911,9 @@ class RoundCommands(unittest.TestCase):
                      .timestamp()) if previous else None)
         value = {'project': self.project, 'round': number,
                  'window': {'start': start, 'close': self.close},
-                 'observations': sorted(observations, key=lambda row: (row['observed_at'], row['pr'])),
+                 # The exporter's id is the site's insertion order; a test lists rows in that order.
+                 'observations': sorted(({'id': i + 1, **row} for i, row in enumerate(observations)),
+                                        key=lambda row: (row['observed_at'], row['pr'], row['id'])),
                  'authors': list({pull['user']['id']: {
                      'author_id': pull['user']['id'], 'login': pull['user']['login']}
                      for pull in self.pulls.values()}.values())}
@@ -1374,7 +1376,7 @@ class RoundCommands(unittest.TestCase):
         self.assertEqual(self.outcomes(record), {20: 'withdrawn'})
         self.assertEqual(record['phase'], 'empty')
 
-    # mutation: take the first eligible sighting as the receipt, or order a reopen by time, not by observation.
+    # mutation: take the first eligible sighting as the receipt, or order a reopen by time, not by id.
     def test_freeze_matches_the_sites_check_on_shared_histories(self):
         """The site's import accepts exactly the received rows this command writes."""
         shared = load('freeze-histories.json')
