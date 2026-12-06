@@ -1195,13 +1195,15 @@ class RoundCommands(unittest.TestCase):
         for command in ('announce', 'open'):
             self.invoke(command, self.project, success=False, network=True)
 
-    # mutation: pin main's head as the scorer instead of the commit the Records row names.
+    # mutation: pin main's head as the scorer instead of the commit the Records row names, or drop on_main().
     def test_opening_pins_the_replayed_scorer_commit_on_mains_first_parent_line(self):
         """The row's scorer commit is pinned only when it is one of main's own first-parent commits."""
         replayed, side = 'd' * 40, 'e' * 40
         for path in (self.repo / 'kits/radio-m072').rglob('*'):
             if path.is_file():
-                self.publish_file(path.relative_to(self.repo).as_posix(), path.read_bytes(), replayed)
+                # The same kit at both commits, so only the first-parent check can refuse the side one.
+                for commit in (replayed, side):
+                    self.publish_file(path.relative_to(self.repo).as_posix(), path.read_bytes(), commit)
         self.replay_evidence(commit=replayed)
         self.commits[self.head] = {'parents': [replayed, side]}
         self.invoke('announce', self.project, network=True)
@@ -1209,7 +1211,8 @@ class RoundCommands(unittest.TestCase):
         self.assertEqual((record['scorer_commit'], record['kit_commit']), (replayed, replayed))
         self.round_path().unlink()
         self.replay_evidence(commit=side)
-        self.invoke('announce', self.project, success=False, network=True)
+        output = self.invoke('announce', self.project, success=False, network=True)
+        self.assertIn('refused: scorer_commit', output)
 
     # mutation: use the next Sunday even when it is fewer than seven days away.
     def test_first_open_close_is_the_first_sunday_at_least_seven_days_ahead(self):
