@@ -1776,6 +1776,33 @@ class RoundCommands(unittest.TestCase):
                 projections = self.projections(scored, replay=replay)
                 self.invoke('publish', self.project, 1, projections, success=False, network=True)
 
+    # mutation: let project write "agreed" without a replay outcome bound to this exact record.
+    def test_project_records_the_bound_replay_and_publish_accepts_it(self):
+        """The scoring machine's projections carry the replay outcome, and publish takes them."""
+        scored = load('rounds/scored.json')
+        self.stage_round('scoring')
+        directory = self.root / 'from-project'
+        directory.mkdir()
+        sources = {str(row['pr']): row['official'] for row in scored['results']}
+        sources['incumbent'] = scored['incumbent_result']
+        for name, result in sources.items():
+            private = copy.deepcopy(result)
+            private.pop('replay')
+            private.update(schema='result.v1', candidates_sha256='f' * 64, run_at='2026-12-01T00:00:00Z')
+            private['review']['record_sha256'] = 'e' * 64
+            private['bootstrap'].update(champion='d' * 64, resamples=10000, seed=731)
+            source, outcome = self.root / f'private-{name}.json', self.root / f'replay-{name}.json'
+            put(source, private)
+            put(outcome, {'record_sha256': digest(source.read_bytes()), 'replay': 'agreed'})
+            self.invoke('project', source, directory / f'{name}.json', '--replay', outcome)
+        self.invoke('publish', self.project, 1, directory, network=True)
+        self.assertEqual(self.round_path().read_bytes(), canonical(scored))
+        unbound = self.root / 'unbound.json'
+        put(unbound, {'record_sha256': 'f' * 64, 'replay': 'agreed'})
+        self.invoke('project', source, self.root / 'refused.json', '--replay', unbound, success=False)
+        self.invoke('project', source, self.root / 'pending.json')
+        self.assertEqual(json.loads((self.root / 'pending.json').read_bytes())['replay'], 'pending')
+
     # mutation: write projections without the common standings computation.
     def test_publish_writes_the_exact_site_record(self):
         """Agreed projections publish the site's canonical scored round shape."""
@@ -1967,6 +1994,23 @@ class RoundCommands(unittest.TestCase):
 
 class ScoringCommands(unittest.TestCase):
     """Offline packaging uses the launcher's actual importable gates."""
+
+    # mutation: write an agreed outcome for a differing replay, or bind it to nothing.
+    def test_replay_score_writes_an_outcome_bound_to_the_record_only_when_equal(self):
+        """replay.py score --out records "agreed" with the record's digest, and nothing otherwise."""
+        replay = importlib.import_module('scorer.replay')
+        with tempfile.TemporaryDirectory() as tmp:
+            record, out = Path(tmp) / 'record.json', Path(tmp) / 'replay.json'
+            record.write_bytes(b'{"invented": 1}\n')
+            for different, written in (('score', False), (None, True)):
+                argv = ['replay.py', 'score', str(record), tmp, tmp, '--out', str(out)]
+                with mock.patch.object(replay, 'score', return_value=different), \
+                        mock.patch.object(sys, 'argv', argv), mock.patch('sys.stdout', io.StringIO()):
+                    replay.main()
+                self.assertEqual(out.exists(), written)
+            self.assertEqual(json.loads(out.read_bytes()),
+                             {'record_sha256': digest(record.read_bytes()), 'replay': 'agreed'})
+
 
     # mutation: write invented freeze/set fields that sealed/run.py cannot read.
     def test_practice_and_realrun_write_accepted_gate_files(self):

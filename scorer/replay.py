@@ -218,6 +218,7 @@ def main():
     scored = steps.add_parser('score', help='operator, drive mounted')
     for name in ('record', 'drive', 'results'):
         scored.add_argument(name, type=Path)
+    scored.add_argument('--out', type=Path, help='on "equal", write the agreed outcome bound to the record')
     args = parser.parse_args()
     try:
         if args.step == 'stage':
@@ -235,6 +236,10 @@ def main():
         different = 'inputs'
     if args.step == 'score':
         print('differs: ' + different if different else 'equal')
+        if not different and args.out is not None:
+            # rounds.py project --replay reads this; the digest binds it to this one record.
+            args.out.write_text(json.dumps({'record_sha256': sha(args.record), 'replay': 'agreed'},
+                                           sort_keys=True, indent=2) + '\n', encoding='utf-8')
     elif different:
         print('refused: ' + different)
     else:

@@ -292,10 +292,10 @@ Plug the drive in, then score and compare, as `operator` in `~/contests`:
 SET=set-01
 D=/run/media/operator/PRIVATE/$SET
 udisksctl mount -b /dev/disk/by-label/PRIVATE
-~/sa-venv/bin/python scorer/replay.py score $D/record.json $D /srv/sa/replay-results
+~/sa-venv/bin/python scorer/replay.py score $D/record.json $D /srv/sa/replay-results --out $D/replay.json
 ```
 
-Pass: `score` prints `equal`. It runs no container: it checks the clean clone at `scorer_commit`, `kit.sha256`, the entry and review digests, `set.sha256`, the key against `set.json` and both image archives' ids against the record, then re-scores the stored output and compares all fields except `measured` and `run_at`. Entry image builds fix their creation timestamp and copied source metadata to zero so the rebuilt image id can be compared.
+Pass: `score` prints `equal` and writes `$D/replay.json`, the agreed outcome bound to the record's digest that `tools/rounds.py project --replay` reads (nothing is written otherwise). It runs no container: it checks the clean clone at `scorer_commit`, `kit.sha256`, the entry and review digests, `set.sha256`, the key against `set.json` and both image archives' ids against the record, then re-scores the stored output and compares all fields except `measured` and `run_at`. Entry image builds fix their creation timestamp and copied source metadata to zero so the rebuilt image id can be compared.
 
 Clean the replay up, as `runner`, then as `operator`, then unmount and unplug the drive:
 

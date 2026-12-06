@@ -83,7 +83,13 @@ A changed head needs a new review: the row shows "Revision changed" until step 2
    python3 tools/rounds.py phase <project> <round> scoring
    ```
 
-   Then `project` each private result into a projections folder (`<pr>.json`, `incumbent.json`, `kit.json`) and carry only that folder on the stick. Pass: every admitted entry has a projection and the replay agreed.
+   Run each result's replay `score` step with `--out <dir>/replay-<name>.json` (row 31's runbook, step 8); on `equal` it writes the agreed outcome bound to that record's digest. Then project each private result with its outcome into a projections folder (`<pr>.json`, `incumbent.json`, `kit.json`) and carry only that folder on the stick:
+
+   ```sh
+   python3 tools/rounds.py project <record.json> <projections dir>/<name>.json --replay <dir>/replay-<name>.json
+   ```
+
+   Without `--replay` the projection says `pending`, and an outcome for another record is refused. Pass: every admitted entry has a projection and each says `agreed`.
 4. Publish on the Mac:
 
    ```sh

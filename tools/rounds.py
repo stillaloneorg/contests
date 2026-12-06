@@ -667,6 +667,7 @@ def main(argv=None):
     projected = commands.add_parser('project')
     projected.add_argument('result', type=Path)
     projected.add_argument('out', type=Path)
+    projected.add_argument('--replay', type=Path, help="replay.py score --out's outcome for this record")
     for name in ('practice', 'realrun'):
         packed = commands.add_parser(name, help='run locally prepared packed units offline')
         for option in ('kit', 'entry', 'review', 'units', 'set', 'out'):
@@ -691,7 +692,14 @@ def main(argv=None):
         elif args.command in ('practice', 'realrun'):
             pack_run(args)
         elif args.command == 'project':
-            result = public.project(read(args.result))
+            replay = 'pending'
+            if args.replay is not None:
+                outcome = read(args.replay)
+                public.fields(outcome, 'record_sha256 replay')
+                public.require(outcome['record_sha256'] == sha(args.result.read_bytes())
+                               and outcome['replay'] == 'agreed', 'replay')
+                replay = 'agreed'
+            result = public.project(read(args.result), replay)
             kit_path = Path.cwd() / 'kits' / (result['kit'] or '') / 'kit.json'
             public.write(args.out, result, 'official', read(kit_path) if kit_path.is_file() else None)
         else:
