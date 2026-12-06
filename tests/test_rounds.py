@@ -729,8 +729,11 @@ if len(parts) >= 5 and parts[3] == 'contents':
         emit({'type': 'file', 'path': name, 'encoding': 'base64',
               'content': base64.b64encode(raw).decode(), 'sha': 'e' * 40})
 elif len(parts) >= 4 and parts[3] in ('commits', 'branches'):
-    emit({'sha': data['head'], 'commit': {'message': 'Invented commit\n'},
-          'parents': [], 'files': []})
+    sha = data['head'] if len(parts) == 4 or parts[4] == 'main' else parts[4]
+    known = data.get('commits', {}).get(sha, {})
+    emit({'sha': sha, 'commit': {'message': 'Invented commit\n'},
+          'parents': [{'sha': parent} for parent in known.get('parents', [])],
+          'files': [{'filename': name} for name in known.get('files', [])]})
 elif len(parts) >= 5 and parts[3] == 'git' and parts[4] in ('blobs', 'trees', 'commits', 'refs'):
     emit({'sha': data['head'], 'tree': {'sha': data['head']}})
 elif len(parts) >= 5 and parts[3:5] == ['git', 'ref']:
@@ -770,6 +773,7 @@ class RoundCommands(unittest.TestCase):
         self.close = int(REAL_DATETIME(2026, 12, 6, 23, 59, tzinfo=UTC).timestamp())
         self.files = {}
         self.pulls = {}
+        self.commits = {}
         self.git_calls = []
         self.command_calls = []
         self.writes = []
@@ -941,7 +945,8 @@ class RoundCommands(unittest.TestCase):
     def invoke(self, *args, success=True, network=False):
         """Run the actual CLI in an isolated checkout under the authorised root."""
         self.publish_file('projects/' + self.project + '.yaml', registry_yaml(self.registry), self.head)
-        put(self.gh_data, {'files': self.files, 'pulls': self.pulls, 'head': self.head})
+        put(self.gh_data, {'files': self.files, 'pulls': self.pulls, 'head': self.head,
+                           'commits': self.commits})
         now = self.now
 
         class Clock(REAL_DATETIME):
@@ -1168,6 +1173,22 @@ class RoundCommands(unittest.TestCase):
         self.runbook.write_text('# Scorer runbook\n', encoding='utf-8')
         for command in ('announce', 'open'):
             self.invoke(command, self.project, success=False, network=True)
+
+    # mutation: pin main's head as the scorer instead of the commit the Records row names.
+    def test_opening_pins_the_replayed_scorer_commit_on_mains_first_parent_line(self):
+        """The row's scorer commit is pinned only when it is one of main's own first-parent commits."""
+        replayed, side = 'd' * 40, 'e' * 40
+        for path in (self.repo / 'kits/radio-m072').rglob('*'):
+            if path.is_file():
+                self.publish_file(path.relative_to(self.repo).as_posix(), path.read_bytes(), replayed)
+        self.replay_evidence(commit=replayed)
+        self.commits[self.head] = {'parents': [replayed, side]}
+        self.invoke('announce', self.project, network=True)
+        record = self.read_round()
+        self.assertEqual((record['scorer_commit'], record['kit_commit']), (replayed, replayed))
+        self.round_path().unlink()
+        self.replay_evidence(commit=side)
+        self.invoke('announce', self.project, success=False, network=True)
 
     # mutation: use the next Sunday even when it is fewer than seven days away.
     def test_first_open_close_is_the_first_sunday_at_least_seven_days_ahead(self):

@@ -8,7 +8,7 @@ Every command below runs from the root of a clean `contests` checkout. Every rec
 
 1. The registry project of kind `contest` is `open`, and its `kit.sha256` equals the SHA-256 of `kits/<kit>/MANIFEST`.
 2. The kit is a public kit: its `kit.json` has `summary`, `match_rule_text`, `bin_labels`, `limit_labels` and `round_units`, and it ships its practice loader and injection tool. The first is `add-radio-pulses-kit`.
-3. The Records table of `docs/scorer-runbook.md` has a row for this kit and scorer commit whose Independent replay is `agreed`.
+3. The Records table of `docs/scorer-runbook.md` has a row for this kit whose Replay and Independent replay are `agreed`. The tool pins the scorer commit of the last such row, which must be one of `main`'s own first-parent commits; `main`'s later commits (the row itself among them) do not need a replay.
 4. `rounds/project-accounts.json` lists the GitHub user ids of the project's own accounts (Fred adds them by pull request).
 
 Pass: all four hold. `open` refuses without 1 and 3.

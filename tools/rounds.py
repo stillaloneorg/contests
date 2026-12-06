@@ -105,10 +105,11 @@ def kit_settings(record):
     return read(Path.cwd() / 'kits' / record['kit'] / 'kit.json')
 
 
-def replay_evidence(fingerprint, scorer):
-    """Read only the Records table, never prose mentioning an old replay."""
+def replay_evidence(fingerprint, scorer=None):
+    """Read only the Records table, never prose mentioning an old replay. Return the scorer
+    commit of the last row for this kit with both replays agreed (or require the given one)."""
     content = (Path.cwd() / 'docs/scorer-runbook.md').read_text(encoding='utf-8')
-    in_records, columns = False, None
+    in_records, columns, found = False, None, None
     for line in content.splitlines():
         if line.startswith('## '):
             in_records = line == '## Records'
@@ -122,10 +123,25 @@ def replay_evidence(fingerprint, scorer):
         if len(cells) != len(columns):
             continue
         row = dict(zip(columns, cells))
-        if (row.get('Kit SHA-256') == fingerprint and row.get('Scorer commit') == scorer
+        if (row.get('Kit SHA-256') == fingerprint and scorer in (None, row.get('Scorer commit'))
                 and row.get('Replay') == 'agreed' and row.get('Independent replay') == 'agreed'):
+            found = row.get('Scorer commit')
+    public.require(found is not None, 'independent_replay')
+    public.commit(found)
+    return found
+
+
+def on_main(commit, limit=1000):
+    """The row's commit must be one of main's own first-parent commits, never a side branch's."""
+    current = head()
+    for _ in range(limit):
+        if current == commit:
             return
-    raise public.RecordError('independent_replay')
+        parents = gh(f'repos/{CONTESTS}/commits/{current}')['parents']
+        if not parents:
+            break
+        current = parents[0]['sha']
+    raise public.RecordError('scorer_commit')
 
 
 def yaml_scalar(text):
@@ -237,9 +253,11 @@ def opening(project, pinned=None):
     public.require(registry['id'] == project and registry['kind'] == 'contest'
                    and registry['state'] == 'open', 'registry_state')
     public.require(registry['test_set'] == {'size': 0, 'sha256': None}, 'registry_set')
-    scorer = head()
-    kit_commit = pinned['kit_commit'] if pinned else scorer
     fingerprint = registry['kit']['sha256']
+    # A Records row reaches main only after the commit it names, so pin that commit, not main's head.
+    scorer = replay_evidence(fingerprint, pinned['scorer_commit'] if pinned else None)
+    on_main(scorer)
+    kit_commit = pinned['kit_commit'] if pinned else scorer
     candidates = [Path.cwd() / 'kits' / pinned['kit']] if pinned else sorted((Path.cwd() / 'kits').iterdir())
     for path in candidates:
         if not path.is_dir() or not (path / 'MANIFEST').is_file():
@@ -253,7 +271,6 @@ def opening(project, pinned=None):
         public.require(listed.get('kit.json') == sha(settings_bytes), 'kit_manifest')
         settings = json.loads(settings_bytes)
         public.require(settings['kit'] == path.name, 'kit_identity')
-        replay_evidence(fingerprint, scorer)
         return registry_commit, kit_commit, scorer, fingerprint, settings
     raise public.RecordError('kit_manifest')
 
