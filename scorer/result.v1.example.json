@@ -1,0 +1,61 @@
+{
+  "schema": "result.v1",
+  "status": "scored",
+  "reason": null,
+  "kit": "solar-m061",
+  "kit_sha256": "<64 hex>",
+  "scorer_commit": "<40 hex>",
+  "entry_sha256": "<64 hex>",
+  "review": {
+    "record_sha256": "<64 hex>",
+    "model": "\u2026",
+    "model_version": "\u2026"
+  },
+  "image": {
+    "trusted": "sha256:<64 hex>",
+    "entry": "sha256:<64 hex>"
+  },
+  "set_sha256": "<64 hex>",
+  "limits": {
+    "cpus": 1.0,
+    "wall_seconds": 300,
+    "tasks": 32,
+    "memory": 3221225472,
+    "scratch_bytes": 67108864,
+    "result_bytes": 1048576,
+    "log_bytes": 1048576,
+    "entry_bytes": 262144
+  },
+  "units": 20,
+  "plants": 40,
+  "recovered": 23,
+  "candidates": 52,
+  "set_aside": 0,
+  "score": 21.7,
+  "bins": {
+    "brightness": {
+      "2-3": "4/12"
+    },
+    "length": {},
+    "speed": {},
+    "curved": "4/13",
+    "straight": "19/27"
+  },
+  "candidates_sha256": "<64 hex>",
+  "bootstrap": {
+    "champion": null,
+    "resamples": 10000,
+    "seed": 31,
+    "interval": null,
+    "conclusion": "no_champion"
+  },
+  "measured": {
+    "wall_s_max": 0.0,
+    "cpu_s_max": 0.0,
+    "memory_peak_max": 0,
+    "tasks_peak_max": 0,
+    "result_bytes_max": 0,
+    "log_bytes_max": 0
+  },
+  "run_at": "2026-12-02T00:00:00Z"
+}

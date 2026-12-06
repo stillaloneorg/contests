@@ -1,0 +1,57 @@
+{
+  "schema": "result.v1",
+  "status": "scored",
+  "reason": null,
+  "kit": "solar-m061",
+  "kit_sha256": "ad78f5c33ef4e21d08f4fd1df647de617d208462670a0a81baa6ef0db6408eb8",
+  "entry_sha256": "db1b83af1f94b2d9aa26d04b02e3b5b232896f6f9ffffaa0eb9b1f3e5c99a1eb",
+  "review": {
+    "record_sha256": "71c3e15095bf3b986fd91cb88a249b3f18afdb1d1cf48ea524920ba0fc6ff61e",
+    "model": "synthetic-reviewer",
+    "model_version": "1"
+  },
+  "set_sha256": "3f931aafb04b872c358fb569897b61e53b6dc5cc51000d3e2c76474df99ab127",
+  "limits": {
+    "cpus": 1.0,
+    "wall_seconds": 300,
+    "tasks": 32,
+    "memory": 3221225472,
+    "scratch_bytes": 67108864,
+    "result_bytes": 1048576,
+    "log_bytes": 1048576,
+    "entry_bytes": 262144
+  },
+  "units": 3,
+  "plants": 1,
+  "recovered": 1,
+  "candidates": 1,
+  "set_aside": 1,
+  "score": 0.8333,
+  "bins": {
+    "brightness": {
+      "2-3": "0/0",
+      "3-4": "0/0",
+      "4-6": "1/1"
+    },
+    "length": {
+      "5-7": "0/0",
+      "8-10": "1/1",
+      "11-15": "0/0"
+    },
+    "speed": {
+      "<5": "0/0",
+      "5-20": "1/1",
+      ">=20": "0/0"
+    },
+    "curved": "1/1",
+    "straight": "0/0"
+  },
+  "candidates_sha256": "1ac2af215e4399125d3de66c4d674333ae70f167917479ff577f9742b902253f",
+  "bootstrap": {
+    "champion": null,
+    "resamples": 10000,
+    "seed": 31,
+    "interval": null,
+    "conclusion": "no_champion"
+  }
+}
