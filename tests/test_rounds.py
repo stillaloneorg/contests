@@ -2034,6 +2034,32 @@ class RoundCommands(unittest.TestCase):
         self.assertIn('kit_identity', output)
         self.assertFalse(destination.exists())
 
+    # mutation: read MANIFEST a second time to find its kit.json line.
+    def test_project_cli_takes_the_settings_line_from_the_checked_manifest_bytes(self):
+        """A MANIFEST swapped after its fingerprint check does not vouch for altered settings."""
+        result = official()
+        result.pop('replay')
+        result.update(schema='result.v1', candidates_sha256='f' * 64,
+                      run_at='2026-12-01T00:00:00Z')
+        result['review']['record_sha256'] = 'e' * 64
+        result['bootstrap'].update(champion='d' * 64, resamples=10000, seed=731)
+        settings = self.repo / 'kits/radio-m072/kit.json'
+        listed = digest(settings.read_bytes())
+        settings.write_bytes(settings.read_bytes() + b' ')
+        altered = digest(settings.read_bytes())
+        real_read_text = Path.read_text
+
+        def swapped(path, *args, **kwargs):
+            text = real_read_text(path, *args, **kwargs)
+            return text.replace(listed, altered) if path.name == 'MANIFEST' else text
+
+        source, destination = self.root / 'result.v1.json', self.root / 'official.json'
+        put(source, result)
+        with mock.patch.object(Path, 'read_text', swapped):
+            output = self.invoke('project', source, destination, success=False)
+        self.assertIn('kit_identity', output)
+        self.assertFalse(destination.exists())
+
     # mutation: pass entry_too_large straight through the projection command.
     def test_project_cli_maps_oversized_entries_offline(self):
         """The CLI exports an oversized entry as the public entry byte limit."""

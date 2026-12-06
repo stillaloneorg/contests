@@ -716,10 +716,12 @@ def main(argv=None):
             if result['kit'] is not None:
                 # The bins are checked against the pinned kit the result names, never skipped.
                 manifest = Path.cwd() / 'kits' / result['kit'] / 'MANIFEST'
-                public.require(manifest.is_file() and sha(manifest.read_bytes()) == result['kit_sha256'],
-                               'kit_identity')
+                public.require(manifest.is_file(), 'kit_identity')
+                # One read: the kit.json line comes from the same bytes that passed the fingerprint.
+                listing = manifest.read_bytes()
+                public.require(sha(listing) == result['kit_sha256'], 'kit_identity')
                 # The settings must be the bytes the MANIFEST lists, as the site reads them.
-                listed = [line.split('  ', 1)[0] for line in manifest.read_text(encoding='utf-8').splitlines()
+                listed = [line.split('  ', 1)[0] for line in listing.decode('utf-8').splitlines()
                           if line.endswith('  kit.json')]
                 settings = (manifest.parent / 'kit.json').read_bytes()
                 public.require(listed == [sha(settings)], 'kit_identity')
