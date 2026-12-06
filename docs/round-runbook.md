@@ -141,3 +141,12 @@ npx wrangler d1 execute DB --env production --remote --command "UPDATE contest_c
 ```
 
 Records changed only in the skipped commits are not imported. List them with `git log --first-parent --name-only <old cursor>..<sha> -- rounds/`, and re-propose each one by its tool (for a round already published, `correct` with the same projections and the page's result commit). Pass: the next minute's job succeeds and the page shows the current records.
+
+## Known limits
+
+Each is rare and recoverable; none is guarded further.
+
+- The tool no longer finds the commit that last changed a round file by walking compares (review 2, item 2): `correct` takes it from the page's result link (`--accepted`).
+- `project` hashes the result file and then reads it again to project it (item 4): a file replaced between the two reads could pair one result's agreement with another's output. Run it on a file nothing else is writing.
+- The registry reader accepts a YAML subset (item 8): a registry-valid project file in another form, such as a folded title, makes `announce` and `open` refuse. Rewrite that field in plain form by an `index` pull request.
+- The first-parent check walks at most 1,000 commits of `main` (item 9): an older scorer commit, or an older `--accepted` commit, is refused with `scorer_commit`. Replay a newer scorer commit and record it in Records; correct from a newer accepted publication.
