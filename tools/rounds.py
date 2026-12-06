@@ -144,6 +144,21 @@ def on_main(commit, limit=1000):
     raise public.RecordError('scorer_commit')
 
 
+def round_commit(path, limit=1000):
+    """The first-parent commit on main that last changed the round file, as the site imported it."""
+    name = path.relative_to(Path.cwd()).as_posix()
+    current = head()
+    for _ in range(limit):
+        parents = gh(f'repos/{CONTESTS}/commits/{current}')['parents']
+        if not parents:
+            break
+        files = gh(f'repos/{CONTESTS}/compare/{parents[0]["sha"]}...{current}')['files']
+        if any(f['filename'] == name for f in files):
+            return current
+        current = parents[0]['sha']
+    raise public.RecordError('round_commit')
+
+
 def yaml_scalar(text):
     text = text.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in '"\'':
@@ -534,7 +549,7 @@ def publish(args):
         new_results = [r['official'] for r in results]
         new_results += [record[k] for k in ('incumbent_result', 'kit_result') if record[k] is not None]
         public.require({r['set_sha256'] for r in new_results} == frozen_set, 'set_identity')
-        record['earlier'] = [*before['earlier'], head()]
+        record['earlier'] = [*before['earlier'], round_commit(path)]
     record['phase'] = 'scored'
     record['standings'] = public.standings(record)
     if not correction:

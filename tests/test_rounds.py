@@ -743,7 +743,9 @@ elif len(parts) == 4 and parts[3] == 'pulls':
 elif len(parts) == 5 and parts[3] == 'pulls':
     emit(data['pulls'].get(parts[4], {}))
 elif len(parts) >= 4 and parts[3] == 'compare':
-    emit({'files': [{'filename': 'entries/radio-m072/detect.py', 'status': 'modified'}]})
+    known = data.get('commits', {}).get(parts[4].split('...')[-1] if len(parts) > 4 else None, {})
+    names = known.get('files', ['entries/radio-m072/detect.py'])
+    emit({'files': [{'filename': name, 'status': 'modified'} for name in names]})
 else:
     stop()
 '''
@@ -783,6 +785,9 @@ class RoundCommands(unittest.TestCase):
                          'test_set': {'size': 0, 'sha256': None}}
         self.records = self.repo / 'rounds' / self.project
         self.records.mkdir(parents=True)
+        # Staged rounds are published at main's head, so that commit last changed them.
+        self.commits[self.head] = {'parents': ['0' * 40],
+                                   'files': [f'rounds/{self.project}/round-{n:03}.json' for n in (1, 2)]}
         put(self.repo / 'rounds/project-accounts.json', [80003])
         self.runbook = self.repo / 'docs/scorer-runbook.md'
         self.runbook.parent.mkdir()
@@ -1853,6 +1858,18 @@ class RoundCommands(unittest.TestCase):
         for field in old.keys() - allowed:
             self.assertEqual(actual[field], old[field])
         self.assertEqual(actual['earlier'][-1], self.head)
+
+    # mutation: append main's head instead of the commit that last changed the round file.
+    def test_correction_after_an_unrelated_merge_appends_the_round_files_commit(self):
+        """earlier names the first-parent commit that last changed the round, as the site requires."""
+        old = self.stage_round('scored')
+        changed = copy.deepcopy(old)
+        changed['results'][0]['official']['measured']['wall_s_max'] = 0.6
+        replaced = '9' * 40
+        self.commits[self.head] = {'parents': [replaced, 'e' * 40], 'files': ['README.md']}
+        self.commits[replaced] = {'parents': ['8' * 40], 'files': [f'rounds/{self.project}/round-001.json']}
+        self.invoke('correct', self.project, 1, self.projections(changed), network=True)
+        self.assertEqual(self.read_round()['earlier'], [*old['earlier'], replaced])
 
     # mutation: let a correction replace all results with a different common set.
     def test_correction_cannot_replace_the_set_kit_or_scorer(self):
