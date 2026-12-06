@@ -1,0 +1,56 @@
+{
+  "bin_labels": {
+    "regular": "Regular train",
+    "snr": {
+      "high": "High signal",
+      "low": "Low signal"
+    }
+  },
+  "bins": {
+    "snr": [
+      [
+        4,
+        8,
+        "low"
+      ],
+      [
+        8,
+        null,
+        "high"
+      ]
+    ]
+  },
+  "candidate_format": "train",
+  "cost": "per_candidate",
+  "kit": "radio-m072",
+  "lambda": 0.5,
+  "limit_labels": {
+    "cpus": "Cpus",
+    "entry_bytes": "Entry bytes",
+    "log_bytes": "Log bytes",
+    "memory": "Memory",
+    "result_bytes": "Result bytes",
+    "scratch_bytes": "Scratch bytes",
+    "tasks": "Tasks",
+    "wall_seconds": "Wall seconds"
+  },
+  "limits": {
+    "cpus": 1,
+    "entry_bytes": 65536,
+    "log_bytes": 65536,
+    "memory": 1073741824,
+    "result_bytes": 65536,
+    "scratch_bytes": 1048576,
+    "tasks": 16,
+    "wall_seconds": 30
+  },
+  "match_rule_text": "Four pulse times must match within 1.5 ms.",
+  "round_units": 8,
+  "source": {
+    "licence": "CC0",
+    "name": "Invented radio release",
+    "release": "fixture-1",
+    "url_pattern": "https://radio.example.invalid/{unit}"
+  },
+  "summary": "Invented pulse train contest for tests."
+}

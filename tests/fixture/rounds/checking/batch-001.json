@@ -1,0 +1,22 @@
+{
+  "acknowledged": 0,
+  "candidates": 12,
+  "destination": null,
+  "program": {
+    "entry_sha256": "caa43a0d5b1e1b7902cd1e7c83ecb475dc2bdef392a9be587489eef8edf13992",
+    "pr": 1,
+    "revision": "ddddddddddddddddddddddddddddddddddddddd1"
+  },
+  "run": {
+    "image": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "scorer_commit": "cccccccccccccccccccccccccccccccccccccccc"
+  },
+  "schema": "batch.v1",
+  "sent": 0,
+  "source": {
+    "licence": "CC0",
+    "name": "Invented radio release",
+    "release": "fixture-1",
+    "url_pattern": "https://radio.example.invalid/{unit}"
+  }
+}

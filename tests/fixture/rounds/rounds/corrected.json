@@ -1,0 +1,311 @@
+{
+  "admitted_count": 3,
+  "close": "2026-12-06T23:59:00Z",
+  "earlier": [
+    "4444444444444444444444444444444444444444"
+  ],
+  "incumbent": {
+    "kind": "kit"
+  },
+  "incumbent_result": {
+    "bins": {
+      "regular": "2/4",
+      "snr": {
+        "high": "1/2",
+        "low": "1/2"
+      }
+    },
+    "bootstrap": {
+      "conclusion": "no_champion",
+      "interval": null
+    },
+    "candidates": 4,
+    "entry_sha256": "06273774d1a72d9f271633f35f69e0bf91f0530d0b3d8f2a34ac87d9e574bcec",
+    "image": {
+      "entry": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "trusted": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    "kit": "radio-m072",
+    "kit_sha256": "b5aed1ab7f5966d81714666cf85f5ec735f41554ef6314cf4df2311ba498f0d5",
+    "limits": {
+      "cpus": 1,
+      "entry_bytes": 65536,
+      "log_bytes": 65536,
+      "memory": 1073741824,
+      "result_bytes": 65536,
+      "scratch_bytes": 1048576,
+      "tasks": 16,
+      "wall_seconds": 30
+    },
+    "measured": {
+      "cpu_s_max": 0.2,
+      "log_bytes_max": 0,
+      "memory_peak_max": 1024,
+      "result_bytes_max": 2,
+      "tasks_peak_max": 1,
+      "wall_s_max": 0.5
+    },
+    "plants": 4,
+    "reason": null,
+    "recovered": 2,
+    "replay": "agreed",
+    "review": {
+      "model": "invented-reviewer",
+      "model_version": "fixture-1"
+    },
+    "score": 0,
+    "scorer_commit": "cccccccccccccccccccccccccccccccccccccccc",
+    "set_aside": 0,
+    "set_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "status": "scored",
+    "units": 8
+  },
+  "kit": "radio-m072",
+  "kit_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "kit_result": null,
+  "kit_sha256": "b5aed1ab7f5966d81714666cf85f5ec735f41554ef6314cf4df2311ba498f0d5",
+  "phase": "scored",
+  "practice_seed": 72,
+  "project": "radio-fixture",
+  "received": [
+    {
+      "author_id": 80001,
+      "outcome": "admitted",
+      "pr": 1,
+      "project_entry": false,
+      "received_at": 1796601001,
+      "revision": "ddddddddddddddddddddddddddddddddddddddd1"
+    },
+    {
+      "author_id": 80002,
+      "outcome": "admitted",
+      "pr": 2,
+      "project_entry": false,
+      "received_at": 1796601002,
+      "revision": "ddddddddddddddddddddddddddddddddddddddd2"
+    },
+    {
+      "author_id": 80003,
+      "outcome": "admitted",
+      "pr": 3,
+      "project_entry": false,
+      "received_at": 1796601003,
+      "revision": "ddddddddddddddddddddddddddddddddddddddd3"
+    }
+  ],
+  "registry_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "results": [
+    {
+      "official": {
+        "bins": {
+          "regular": "4/4",
+          "snr": {
+            "high": "2/2",
+            "low": "2/2"
+          }
+        },
+        "bootstrap": {
+          "conclusion": "replaces",
+          "interval": [
+            1,
+            3
+          ]
+        },
+        "candidates": 2,
+        "entry_sha256": "caa43a0d5b1e1b7902cd1e7c83ecb475dc2bdef392a9be587489eef8edf13992",
+        "image": {
+          "entry": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "trusted": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "kit": "radio-m072",
+        "kit_sha256": "b5aed1ab7f5966d81714666cf85f5ec735f41554ef6314cf4df2311ba498f0d5",
+        "limits": {
+          "cpus": 1,
+          "entry_bytes": 65536,
+          "log_bytes": 65536,
+          "memory": 1073741824,
+          "result_bytes": 65536,
+          "scratch_bytes": 1048576,
+          "tasks": 16,
+          "wall_seconds": 30
+        },
+        "measured": {
+          "cpu_s_max": 0.2,
+          "log_bytes_max": 0,
+          "memory_peak_max": 1024,
+          "result_bytes_max": 2,
+          "tasks_peak_max": 1,
+          "wall_s_max": 0.6
+        },
+        "plants": 4,
+        "reason": null,
+        "recovered": 4,
+        "replay": "agreed",
+        "review": {
+          "model": "invented-reviewer",
+          "model_version": "fixture-1"
+        },
+        "score": 3,
+        "scorer_commit": "cccccccccccccccccccccccccccccccccccccccc",
+        "set_aside": 0,
+        "set_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "status": "scored",
+        "units": 8
+      },
+      "pr": 1,
+      "revision": "ddddddddddddddddddddddddddddddddddddddd1"
+    },
+    {
+      "official": {
+        "bins": {
+          "regular": "2/4",
+          "snr": {
+            "high": "1/2",
+            "low": "1/2"
+          }
+        },
+        "bootstrap": {
+          "conclusion": "retains",
+          "interval": [
+            -1,
+            1
+          ]
+        },
+        "candidates": 4,
+        "entry_sha256": "a0bd146a2744486f4d19b456b58ac0e00b5da6ae5aaef0d67cb5ab2b98307d5d",
+        "image": {
+          "entry": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "trusted": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "kit": "radio-m072",
+        "kit_sha256": "b5aed1ab7f5966d81714666cf85f5ec735f41554ef6314cf4df2311ba498f0d5",
+        "limits": {
+          "cpus": 1,
+          "entry_bytes": 65536,
+          "log_bytes": 65536,
+          "memory": 1073741824,
+          "result_bytes": 65536,
+          "scratch_bytes": 1048576,
+          "tasks": 16,
+          "wall_seconds": 30
+        },
+        "measured": {
+          "cpu_s_max": 0.2,
+          "log_bytes_max": 0,
+          "memory_peak_max": 1024,
+          "result_bytes_max": 2,
+          "tasks_peak_max": 1,
+          "wall_s_max": 0.5
+        },
+        "plants": 4,
+        "reason": null,
+        "recovered": 2,
+        "replay": "agreed",
+        "review": {
+          "model": "invented-reviewer",
+          "model_version": "fixture-1"
+        },
+        "score": 0,
+        "scorer_commit": "cccccccccccccccccccccccccccccccccccccccc",
+        "set_aside": 0,
+        "set_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "status": "scored",
+        "units": 8
+      },
+      "pr": 2,
+      "revision": "ddddddddddddddddddddddddddddddddddddddd2"
+    },
+    {
+      "official": {
+        "bins": {
+          "regular": "2/4",
+          "snr": {
+            "high": "1/2",
+            "low": "1/2"
+          }
+        },
+        "bootstrap": {
+          "conclusion": "retains",
+          "interval": [
+            -1,
+            1
+          ]
+        },
+        "candidates": 4,
+        "entry_sha256": "6d89b74b7f1530ab16d429fb5ef00bd407213699eee1a7868b7b384378535e01",
+        "image": {
+          "entry": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "trusted": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "kit": "radio-m072",
+        "kit_sha256": "b5aed1ab7f5966d81714666cf85f5ec735f41554ef6314cf4df2311ba498f0d5",
+        "limits": {
+          "cpus": 1,
+          "entry_bytes": 65536,
+          "log_bytes": 65536,
+          "memory": 1073741824,
+          "result_bytes": 65536,
+          "scratch_bytes": 1048576,
+          "tasks": 16,
+          "wall_seconds": 30
+        },
+        "measured": {
+          "cpu_s_max": 0.2,
+          "log_bytes_max": 0,
+          "memory_peak_max": 1024,
+          "result_bytes_max": 2,
+          "tasks_peak_max": 1,
+          "wall_s_max": 0.5
+        },
+        "plants": 4,
+        "reason": null,
+        "recovered": 2,
+        "replay": "agreed",
+        "review": {
+          "model": "invented-reviewer",
+          "model_version": "fixture-1"
+        },
+        "score": 0,
+        "scorer_commit": "cccccccccccccccccccccccccccccccccccccccc",
+        "set_aside": 0,
+        "set_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "status": "scored",
+        "units": 8
+      },
+      "pr": 3,
+      "revision": "ddddddddddddddddddddddddddddddddddddddd3"
+    }
+  ],
+  "round": 1,
+  "schema": "round.v1",
+  "scorer_commit": "cccccccccccccccccccccccccccccccccccccccc",
+  "standings": {
+    "champion": {
+      "entry_sha256": "caa43a0d5b1e1b7902cd1e7c83ecb475dc2bdef392a9be587489eef8edf13992",
+      "kind": "champion",
+      "pr": 1,
+      "revision": "ddddddddddddddddddddddddddddddddddddddd1",
+      "round": 1
+    },
+    "ranked": [
+      {
+        "place": 1,
+        "pr": 1,
+        "revision": "ddddddddddddddddddddddddddddddddddddddd1",
+        "score": 3
+      },
+      {
+        "place": 2,
+        "pr": 2,
+        "revision": "ddddddddddddddddddddddddddddddddddddddd2",
+        "score": 0
+      },
+      {
+        "place": 2,
+        "pr": 3,
+        "revision": "ddddddddddddddddddddddddddddddddddddddd3",
+        "score": 0
+      }
+    ]
+  }
+}

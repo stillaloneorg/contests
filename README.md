@@ -18,6 +18,8 @@ python -m venv .venv
 
 Commit before running the tests: preparation and the launcher refuse a clone whose tracked files differ from `HEAD`.
 
+Run the round tools' tests with `python3 -m unittest tests.test_rounds` (standard library only). `docs/round-runbook.md` gives the operator's commands for each round.
+
 ## Deploy
 
 This repository has no deployment. Only `stillaloneorg/site` deploys.

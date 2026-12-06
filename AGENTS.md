@@ -17,6 +17,10 @@ Keep the published rules, scoring code and entrant data together for each round.
 - `scorer/`: private preparation (`prepare.py`), validation, scoring, replay and the calibration of task 8.2 (`calibrate.py`). `validate.py`, `score.py`, `replay.py` and `calibrate.py` use the standard library only.
 - `tests/`: synthetic units, dummy keys, probe entries and fakes only.
 - `docs/scorer-runbook.md`: the owner's steps on the scoring machine.
+- `tools/public.py`: the only writer of public round, entry and batch records (schemas, the D-13 projection, phase transitions, standings and champion). `tools/rounds.py`: the operator's round commands. Both use the standard library only; tests in `tests/test_rounds.py` (`python3 -m unittest tests.test_rounds`).
+- `rounds/<project>/`: each contest's public round files, entry files and delivery records, changed only by pull requests the tools open and Fred merges. `rounds/project-accounts.json`: the GitHub user ids of the project's own accounts.
+- `docs/round-runbook.md`: the operator's steps for each round, from announcing round 1 to a correction.
+- Entry pull requests add one `entries/<kit>/detect.py` and are never merged or closed; `CONTRIBUTING.md` and the pull request template say so.
 - Private, never in a repository: hidden sets, keys, seeds, originals, date maps, overlays of a hidden set, result records and per-unit candidates. They live on the private drive.
 
 Record accepted decisions in `docs/decisions.md`. Use `LICENSE-CONTENT.md` for attribution.
@@ -56,4 +60,4 @@ Propose the change and obtain approval from @fredestante before implementation. 
 
 ## State
 
-Private. Nothing has been published. The contest scorer of row 31 (`add-contest-scorer`) is built; it was calibrated on the scoring machine (task 8.2) and its limits are frozen in `kits/solar-m061/kit.json`.
+Private. Nothing has been published. The contest scorer of row 31 (`add-contest-scorer`) is built; it was calibrated on the scoring machine (task 8.2) and its limits are frozen in `kits/solar-m061/kit.json`. The round tools of row 32 (`add-contest-rounds`) are built; no round file exists yet, and the first public kit (`add-radio-pulses-kit`) is not built.

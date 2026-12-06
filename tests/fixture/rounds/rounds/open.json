@@ -1,0 +1,23 @@
+{
+  "admitted_count": 0,
+  "close": "2026-12-06T23:59:00Z",
+  "earlier": [],
+  "incumbent": {
+    "kind": "kit"
+  },
+  "incumbent_result": null,
+  "kit": "radio-m072",
+  "kit_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "kit_result": null,
+  "kit_sha256": "b5aed1ab7f5966d81714666cf85f5ec735f41554ef6314cf4df2311ba498f0d5",
+  "phase": "open",
+  "practice_seed": 72,
+  "project": "radio-fixture",
+  "received": [],
+  "registry_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "results": [],
+  "round": 1,
+  "schema": "round.v1",
+  "scorer_commit": "cccccccccccccccccccccccccccccccccccccccc",
+  "standings": null
+}
