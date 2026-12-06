@@ -420,29 +420,27 @@ def freeze(args):
             owners.setdefault(digest, row['author_id'])
     received = []
     for pr in sorted({r['pr'] for r in observations}):
+        # The export's order is the observation order (the site's id), kept by the stable sort above.
+        # These rules are the site's freeze check (validateRelations); freeze-histories.json binds both.
         history = [r for r in observations if r['pr'] == pr]
         preclose = [r for r in history if r['observed_at'] < close]
-        if not preclose:
+        if not any(r['project'] == args.project and r['kit'] == before['kit'] for r in preclose):
             continue
         final = preclose[-1]
         revision = final['head']
-        eligible = [r for r in preclose if r['head'] == revision
-                    and r['project'] == args.project and r['kit'] == before['kit']]
-        if not eligible:
-            continue
-        receipt = min(r['observed_at'] for r in eligible)
+        receipt = next(r['observed_at'] for r in history if r['head'] == revision)
         if (start is not None and receipt < start) or (pr, revision) in admitted_before:
             continue
         entry, reviewed = revision_record(args.project, pr, revision)
         row = {'pr': pr, 'revision': revision, 'received_at': receipt,
-               'author_id': eligible[0]['author_id'],
+               'author_id': final['author_id'],
                'project_entry': entry['project_entry'] if entry else False, 'outcome': 'admitted'}
-        # A late observation of an earlier close counts, but a post-close reopen does not.
-        closures = [r for r in history if r['state'] == 'closed' and r['closed_at'] is not None
-                    and r['closed_at'] < close]
-        withdrawn = any(not any(r['state'] == 'open' and r['observed_at'] > closed['closed_at']
-                                and r['observed_at'] > closed['observed_at']
-                                for r in preclose) for closed in closures)
+        # A late observation of an earlier close counts; only a later open observation before the close undoes it.
+        withdrawn = any(closed['state'] == 'closed' and closed['closed_at'] is not None
+                        and closed['closed_at'] < close
+                        and not any(later['state'] == 'open' and later['observed_at'] < close
+                                    for later in history[index + 1:])
+                        for index, closed in enumerate(history))
         if withdrawn:
             row['outcome'] = 'withdrawn'
         elif final['project'] != args.project or final['kit'] != before['kit']:

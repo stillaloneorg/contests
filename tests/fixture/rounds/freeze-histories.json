@@ -1,0 +1,201 @@
+{
+  "cases": [
+    {
+      "name": "A later head that also changes another file is received as not eligible",
+      "observations": [
+        {
+          "author_id": 80001,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "1111111111111111111111111111111111111111",
+          "kit": "radio-m072",
+          "observed_at": 1796600940,
+          "pr": 1,
+          "project": "radio-fixture",
+          "state": "open"
+        },
+        {
+          "author_id": 80001,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "2222222222222222222222222222222222222222",
+          "kit": null,
+          "observed_at": 1796601240,
+          "pr": 1,
+          "project": null,
+          "state": "open"
+        }
+      ],
+      "received": [
+        {
+          "author_id": 80001,
+          "outcome": "not_eligible",
+          "pr": 1,
+          "project_entry": false,
+          "received_at": 1796601240,
+          "revision": "2222222222222222222222222222222222222222"
+        }
+      ]
+    },
+    {
+      "name": "The receipt is the first sighting of the final head, eligible or not",
+      "observations": [
+        {
+          "author_id": 80002,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "1111111111111111111111111111111111111111",
+          "kit": null,
+          "observed_at": 1796600940,
+          "pr": 2,
+          "project": null,
+          "state": "open"
+        },
+        {
+          "author_id": 80002,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "1111111111111111111111111111111111111111",
+          "kit": "radio-m072",
+          "observed_at": 1796601240,
+          "pr": 2,
+          "project": "radio-fixture",
+          "state": "open"
+        }
+      ],
+      "received": [
+        {
+          "author_id": 80002,
+          "outcome": "not_reviewed",
+          "pr": 2,
+          "project_entry": false,
+          "received_at": 1796600940,
+          "revision": "1111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    {
+      "name": "A close and a reopen in the same second leave the entry in",
+      "observations": [
+        {
+          "author_id": 80003,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "1111111111111111111111111111111111111111",
+          "kit": "radio-m072",
+          "observed_at": 1796600940,
+          "pr": 3,
+          "project": "radio-fixture",
+          "state": "open"
+        },
+        {
+          "author_id": 80003,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": 1796601240,
+          "head": "1111111111111111111111111111111111111111",
+          "kit": "radio-m072",
+          "observed_at": 1796601240,
+          "pr": 3,
+          "project": "radio-fixture",
+          "state": "closed"
+        },
+        {
+          "author_id": 80003,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "1111111111111111111111111111111111111111",
+          "kit": "radio-m072",
+          "observed_at": 1796601240,
+          "pr": 3,
+          "project": "radio-fixture",
+          "state": "open"
+        }
+      ],
+      "received": [
+        {
+          "author_id": 80003,
+          "outcome": "not_reviewed",
+          "pr": 3,
+          "project_entry": false,
+          "received_at": 1796600940,
+          "revision": "1111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    {
+      "name": "A close before the deadline with no reopen withdraws the entry",
+      "observations": [
+        {
+          "author_id": 80004,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "1111111111111111111111111111111111111111",
+          "kit": "radio-m072",
+          "observed_at": 1796600940,
+          "pr": 4,
+          "project": "radio-fixture",
+          "state": "open"
+        },
+        {
+          "author_id": 80004,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": 1796601240,
+          "head": "1111111111111111111111111111111111111111",
+          "kit": "radio-m072",
+          "observed_at": 1796601240,
+          "pr": 4,
+          "project": "radio-fixture",
+          "state": "closed"
+        }
+      ],
+      "received": [
+        {
+          "author_id": 80004,
+          "outcome": "withdrawn",
+          "pr": 4,
+          "project_entry": false,
+          "received_at": 1796600940,
+          "revision": "1111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    {
+      "name": "The final head names its author",
+      "observations": [
+        {
+          "author_id": 80051,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "1111111111111111111111111111111111111111",
+          "kit": "radio-m072",
+          "observed_at": 1796600940,
+          "pr": 5,
+          "project": "radio-fixture",
+          "state": "open"
+        },
+        {
+          "author_id": 80052,
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "closed_at": null,
+          "head": "2222222222222222222222222222222222222222",
+          "kit": "radio-m072",
+          "observed_at": 1796601240,
+          "pr": 5,
+          "project": "radio-fixture",
+          "state": "open"
+        }
+      ],
+      "received": [
+        {
+          "author_id": 80052,
+          "outcome": "not_reviewed",
+          "pr": 5,
+          "project_entry": false,
+          "received_at": 1796601240,
+          "revision": "2222222222222222222222222222222222222222"
+        }
+      ]
+    }
+  ],
+  "close": 1796601540
+}

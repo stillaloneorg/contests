@@ -1355,6 +1355,16 @@ class RoundCommands(unittest.TestCase):
         self.assertEqual(self.outcomes(record), {20: 'withdrawn'})
         self.assertEqual(record['phase'], 'empty')
 
+    # mutation: take the first eligible sighting as the receipt, or order a reopen by time, not by observation.
+    def test_freeze_matches_the_sites_check_on_shared_histories(self):
+        """The site's import accepts exactly the received rows this command writes."""
+        shared = load('freeze-histories.json')
+        self.assertEqual(shared['close'], self.close)
+        for case in shared['cases']:
+            with self.subTest(case=case['name']):
+                self.stage_round('open')
+                self.assertEqual(self.freeze(case['observations'])['received'], case['received'])
+
     # mutation: treat a closure at the closing instant as a withdrawal.
     def test_withdrawal_at_or_after_close_does_not_remove_the_entry(self):
         """A head remains entered when its author closes it at or after the close."""
