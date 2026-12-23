@@ -6,7 +6,7 @@
 - Keep secrets out of the repository, commit messages and logs.
 - @fredestante approves every proposal and personally merges changes to `main`.
 - Every change to `main` goes through a pull request. Never force-push to `main`.
-- Follow these merge rules while private. GitHub's free plan may not enforce them on private repositories. Enable the rules in settings when the repository becomes public.
+- GitHub's ruleset "Protect main" enforces the pull request and refuses force pushes. An outside contributor's workflow runs only after @fredestante approves it.
 
 ## Where things live
 
@@ -60,4 +60,4 @@ Propose the change and obtain approval from @fredestante before implementation. 
 
 ## State
 
-Private. Nothing has been published. The contest scorer of row 31 (`add-contest-scorer`) is built; it was calibrated on the scoring machine (task 8.2) and its limits are frozen in `kits/solar-m061/kit.json`. The round tools of row 32 (`add-contest-rounds`) are built; no round file exists yet, and the first public kit (`add-radio-pulses-kit`) is not built.
+Public. No contest is open yet. The contest scorer of row 31 (`add-contest-scorer`) is built; it was calibrated on the scoring machine (task 8.2) and its limits are frozen in `kits/solar-m061/kit.json`. The round tools of row 32 (`add-contest-rounds`) are built; no round file exists yet, and the first public kit (`add-radio-pulses-kit`) is not built.
