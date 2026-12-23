@@ -2,7 +2,7 @@
 
 This repository is for the detector contests at stillalone.org. It is the home for contest rules, kits, scoring code and data released to entrants.
 
-The repository is private and being set up. Nothing has been published. It holds the contest scorer of row 31: one frozen kit (`kits/solar-m061/`), the sealed container run (`sealed/`), private preparation, validation, scoring and replay (`scorer/`), and the owner's runbook (`docs/scorer-runbook.md`).
+No contest is open yet. The repository holds the contest scorer of row 31: one frozen kit (`kits/solar-m061/`), the sealed container run (`sealed/`), private preparation, validation, scoring and replay (`scorer/`), and the owner's runbook (`docs/scorer-runbook.md`).
 
 ## Run and check locally
 
